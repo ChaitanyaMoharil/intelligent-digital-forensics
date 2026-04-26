@@ -1,0 +1,108 @@
+.page {
+  min-height: 100vh;
+  background-color: #0d1b2a;
+  color: #ffffff;
+  padding: 20px;
+}
+
+.backButton {
+  border: 1px solid #2e86c1;
+  background-color: transparent;
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  cursor: pointer;
+}
+
+.backButton:hover {
+  background-color: #1b4f72;
+}
+
+.card {
+  background-color: #10243a;
+  border: 1px solid #2f4861;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.caseTitle,
+.sectionTitle {
+  margin: 0 0 12px 0;
+}
+
+.row {
+  margin: 6px 0;
+  color: #d6e2ec;
+}
+
+.label {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.select {
+  background-color: #0d1b2a;
+  border: 1px solid #2f4861;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 7px 10px;
+  text-transform: capitalize;
+}
+
+.uploadLabel {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: #d6e2ec;
+}
+
+.fileInput {
+  width: 100%;
+  margin-bottom: 10px;
+  color: #d6e2ec;
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+}
+
+.listItem {
+  background-color: #0d1b2a;
+  border: 1px solid #2f4861;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.itemTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.icon {
+  font-size: 1.1rem;
+}
+
+.itemText {
+  margin: 4px 0;
+  color: #d6e2ec;
+  word-break: break-word;
+}
+
+.infoText {
+  color: #c7d5e0;
+}
+
+.errorText {
+  color: #ff9c9c;
+}

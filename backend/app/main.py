@@ -1,0 +1,34 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import settings
+from app.api.auth import router as auth_router
+from app.api.cases import router as cases_router
+from app.api.evidence import router as evidence_router
+from app.api.audit import router as audit_router
+
+app = FastAPI(
+    title="IDF — Intelligent Digital Forensic System",
+    description="Agentic Multi-modal Forensic Intelligence (AMFI)",
+    version="1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router)
+app.include_router(cases_router)
+app.include_router(evidence_router)
+app.include_router(audit_router)
+
+@app.get("/")
+def root():
+    return {"status": "IDF system online", "env": settings.APP_ENV}
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}
