@@ -5,7 +5,7 @@ celery_app = Celery(
     "idf_worker",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=[]
+    include=["app.rag.tasks"]
 )
 
 celery_app.conf.update(

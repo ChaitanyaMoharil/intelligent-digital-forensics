@@ -1,3 +1,5 @@
+from app.db.database import Base, engine 
+import app.models.rag
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
@@ -5,6 +7,7 @@ from app.api.auth import router as auth_router
 from app.api.cases import router as cases_router
 from app.api.evidence import router as evidence_router
 from app.api.audit import router as audit_router
+from app.api.rag import router as rag_router
 
 app = FastAPI(
     title="IDF — Intelligent Digital Forensic System",
@@ -12,6 +15,10 @@ app = FastAPI(
     version="1.0.0"
 )
 
+@app.on_event("startup")
+def create_tables():
+    Base.metadata.create_all(bind=engine)
+    
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000"],
@@ -24,6 +31,7 @@ app.include_router(auth_router)
 app.include_router(cases_router)
 app.include_router(evidence_router)
 app.include_router(audit_router)
+app.include_router(rag_router)
 
 @app.get("/")
 def root():

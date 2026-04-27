@@ -125,6 +125,8 @@ async def upload_evidence(
     db.add(evidence)
     db.commit()
     db.refresh(evidence)
+    from app.rag.tasks import index_evidence_task
+    index_evidence_task.delay(str(evidence.id))
     log_action(
         db=db,
         action="EVIDENCE_UPLOADED",

@@ -73,6 +73,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      qdrant:
+        condition: service_started
     ports:
       - "8000:8000"
     volumes:
@@ -90,6 +92,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      qdrant:
+        condition: service_started
     volumes:
       - ./backend:/app
     command: celery -A app.core.celery_app worker --loglevel=info
