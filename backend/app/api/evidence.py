@@ -8,6 +8,8 @@ import uuid
 import os
 from fastapi import Request
 
+from app.agents.video_processor import process_video
+from app.agents.audio_processor import process_audio
 from app.db.database import get_db
 from app.models.evidence import EvidenceFile
 from app.models.case import Case
@@ -124,6 +126,11 @@ async def upload_evidence(
     )
     db.add(evidence)
     db.commit()
+    # Trigger background processing based on file type
+    if file_type == "video":
+        process_video.delay(str(evidence.id))
+    elif file_type == "audio":
+        process_audio.delay(str(evidence.id))
     db.refresh(evidence)
     log_action(
         db=db,

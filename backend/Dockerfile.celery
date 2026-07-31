@@ -1,0 +1,35 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y \
+    gcc \
+    curl \
+    ffmpeg \
+    git \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Upgrade pip and install setuptools first
+RUN pip install --upgrade pip setuptools wheel pkg_resources || \
+    pip install --upgrade pip setuptools wheel
+
+# Install torch first separately (large, needs to be cached)
+RUN pip install --no-cache-dir \
+    torch==2.2.2 \
+    torchvision==0.17.2 \
+    torchaudio==2.2.2
+
+# Install whisper directly from GitHub
+RUN pip install --no-cache-dir \
+    "git+https://github.com/openai/whisper.git"
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY requirements-celery.txt .
+RUN pip install --no-cache-dir -r requirements-celery.txt
+
+COPY . .
+
+EXPOSE 8000
