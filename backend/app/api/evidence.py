@@ -8,8 +8,7 @@ import uuid
 import os
 from fastapi import Request
 
-from app.agents.video_processor import process_video
-from app.agents.audio_processor import process_audio
+from app.ingestion.celery_tasks import process_video, process_audio
 from app.db.database import get_db
 from app.models.evidence import EvidenceFile
 from app.models.case import Case
