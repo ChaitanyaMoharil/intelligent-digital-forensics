@@ -97,3 +97,17 @@ VALUES (
     '$2b$12$VzDQcmvXMZkCVg7dHDeJ4OR0IBN593/BCnciNOC8VKR73MKtohgpG',
     'IDF Administrator'
 ) ON CONFLICT DO NOTHING;
+-- Add processing status to evidence files
+ALTER TABLE evidence_files 
+ADD COLUMN IF NOT EXISTS processing_status VARCHAR(50) DEFAULT 'pending';
+
+-- Query log for TTA
+CREATE TABLE IF NOT EXISTS query_log (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    case_id UUID REFERENCES cases(id) ON DELETE CASCADE,
+    investigator_id UUID REFERENCES investigators(id),
+    raw_query TEXT NOT NULL,
+    decomposed_tasks JSONB,
+    status VARCHAR(50) DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT NOW()
+);

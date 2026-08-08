@@ -5,7 +5,10 @@ celery_app = Celery(
     "idf_worker",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=[]
+    include=[
+        "app.agents.video_processor",
+        "app.agents.audio_processor",
+    ]
 )
 
 celery_app.conf.update(
@@ -14,4 +17,5 @@ celery_app.conf.update(
     accept_content=["json"],
     timezone="Asia/Kolkata",
     enable_utc=True,
+    broker_connection_retry_on_startup=True,
 )
