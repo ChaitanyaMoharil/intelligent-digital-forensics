@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, BigInteger, ForeignKey
+from sqlalchemy import Column, String, DateTime, BigInteger, ForeignKey, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
 import uuid
@@ -15,3 +15,4 @@ class EvidenceFile(Base):
     sha256_hash = Column(String(64), nullable=False)
     file_size_bytes = Column(BigInteger)
     ingested_at = Column(DateTime, server_default=func.now())
+    extracted_text = Column(Text, nullable=True)

@@ -16,6 +16,7 @@ from app.models.investigator import Investigator
 from app.api.auth import get_current_investigator
 from app.core.minio_client import upload_file_to_minio, get_file_url
 from app.core.audit import log_action
+from app.rag.text_extract import extract_text_from_bytes
 
 router = APIRouter(prefix="/cases/{case_id}/evidence", tags=["Evidence"])
 
@@ -94,6 +95,7 @@ async def upload_evidence(
     file_data = await file.read()
     sha256 = hashlib.sha256(file_data).hexdigest()
     file_size = len(file_data)
+    extracted = extract_text_from_bytes(file_data, ALLOWED_TYPES[content_type], file.filename)
 
     # Check for duplicate (same hash in same case)
     existing = db.query(EvidenceFile).filter(
@@ -121,7 +123,8 @@ async def upload_evidence(
         file_type=file_type,
         minio_path=minio_path,
         sha256_hash=sha256,
-        file_size_bytes=file_size
+        file_size_bytes=file_size,
+        extracted_text=extracted,
     )
     db.add(evidence)
     db.commit()
