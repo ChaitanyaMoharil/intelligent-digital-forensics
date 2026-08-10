@@ -62,6 +62,7 @@ class TextSearchHit(BaseModel):
     text: str
     confidence: float
     claim: str
+    source: Optional[str] = None  # page_index | transcript_chunks
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
@@ -148,7 +149,7 @@ def search_text(
     db: Session = Depends(get_db),
     current_investigator: Investigator = Depends(get_current_investigator),
 ):
-    """Phase 5 — semantic search over Whisper transcript chunks (temp until Person D RAG)."""
+    """Phase 7 — unified text search: Person D Page Index (docs) + transcript Qdrant."""
     get_case_or_404(case_id, current_investigator.id, db)
     query = body.query.strip()
 
@@ -161,11 +162,17 @@ def search_text(
         )
 
     results = payload.get("results", [])
+    pipeline = payload.get("pipeline") or {}
     message = None
     if not results:
         message = (
-            "No transcript matches. Upload audio, wait until status is indexed, "
-            "or try a word you know was spoken."
+            "No text matches. Upload a PDF/TXT/CSV (Page Index) and/or indexed audio "
+            "(transcripts), then try keywords from the document or speech."
+        )
+    elif pipeline.get("page_index_hits") or pipeline.get("transcript_hits"):
+        message = (
+            f"Merged results — docs: {pipeline.get('page_index_hits', 0)}, "
+            f"transcripts: {pipeline.get('transcript_hits', 0)}."
         )
 
     return TextSearchOut(
@@ -173,5 +180,5 @@ def search_text(
         total=len(results),
         results=[TextSearchHit(**hit) for hit in results],
         message=message,
-        pipeline=payload.get("pipeline"),
+        pipeline=pipeline,
     )

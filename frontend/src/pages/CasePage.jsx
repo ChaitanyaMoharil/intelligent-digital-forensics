@@ -5,6 +5,8 @@ import Navbar from "../components/Navbar";
 import FrameThumbnail from "../components/FrameThumbnail";
 import VideoSearch from "../components/VideoSearch";
 import TextSearch from "../components/TextSearch";
+import DocRagSearch from "../components/DocRagSearch";
+import ReportPanel from "../components/ReportPanel";
 import styles from "./CasePage.module.css";
 
 const STATUS_OPTIONS = ["open", "pending", "closed", "archived"];
@@ -44,6 +46,7 @@ function CasePage() {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [statusError, setStatusError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
+  const [lastTextHits, setLastTextHits] = useState([]);
 
   const username =
     localStorage.getItem("username") || localStorage.getItem("full_name") || "Investigator";
@@ -145,7 +148,13 @@ function CasePage() {
       setActionMessage(
         file.type.startsWith("video/")
           ? "Video uploaded. Watch status: pending → processing → done → indexing → indexed."
-          : "Evidence uploaded."
+          : file.type.startsWith("audio/")
+            ? "Audio uploaded. Wait for transcription, then Index text if needed."
+            : file.type === "application/pdf" ||
+                file.type === "text/plain" ||
+                file.type === "text/csv"
+              ? "Document uploaded. Text is extracted immediately for Person D Page Index."
+              : "Evidence uploaded."
       );
       await loadCaseData();
     } catch (err) {
@@ -201,6 +210,11 @@ function CasePage() {
       evidenceList.some(
         (item) => item.file_type === "audio" && item.processing_status === "indexed"
       ),
+    [evidenceList]
+  );
+
+  const hasDocuments = useMemo(
+    () => evidenceList.some((item) => item.has_extracted_text),
     [evidenceList]
   );
 
@@ -260,8 +274,8 @@ function CasePage() {
           <section className={styles.card}>
             <h3 className={styles.sectionTitle}>Evidence</h3>
             <p className={styles.hint}>
-              Phase 0–2 check: upload a short MP4, wait for status <strong>indexed</strong>, then
-              expand frames (green = in Qdrant).
+              Upload video (CLIP), audio (transcripts), or PDF/TXT/CSV (Person D extracts text
+              on upload — look for <strong>Document text ready</strong>).
             </p>
             <label className={styles.uploadLabel} htmlFor="evidenceUpload">
               Upload Evidence
@@ -293,6 +307,9 @@ function CasePage() {
                       </span>
                     </div>
                     <p className={styles.itemText}>Type: {item.file_type}</p>
+                    {item.has_extracted_text ? (
+                      <p className={styles.successText}>Document text ready (Page Index)</p>
+                    ) : null}
                     <p className={styles.itemText}>Hash: {item.sha256_hash.slice(0, 16)}…</p>
                     <p className={styles.itemText}>Size: {item.file_size_bytes} bytes</p>
                     <p className={styles.itemText}>
@@ -377,7 +394,24 @@ function CasePage() {
           </section>
 
           <section className={styles.card}>
-            <TextSearch caseId={id} hasIndexedText={hasIndexedText} />
+            <TextSearch
+              caseId={id}
+              hasIndexedText={hasIndexedText}
+              hasDocuments={hasDocuments}
+              onResults={setLastTextHits}
+            />
+          </section>
+
+          <section className={styles.card}>
+            <DocRagSearch caseId={id} hasDocuments={hasDocuments} />
+          </section>
+
+          <section className={styles.card}>
+            <ReportPanel
+              caseId={id}
+              caseTitle={caseData.title}
+              lastTextHits={lastTextHits}
+            />
           </section>
 
           <section className={styles.card}>

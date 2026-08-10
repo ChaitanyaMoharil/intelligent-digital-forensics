@@ -2,11 +2,23 @@ import React, { useState } from "react";
 import api from "../hooks/useApi";
 import styles from "../pages/CasePage.module.css";
 
-export default function TextSearch({ caseId, hasIndexedText }) {
+function sourceLabel(source) {
+  if (source === "page_index") return "Document (Page Index)";
+  if (source === "transcript_chunks") return "Transcript";
+  return source || "Text";
+}
+
+export default function TextSearch({
+  caseId,
+  hasIndexedText,
+  hasDocuments,
+  onResults,
+}) {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [results, setResults] = useState(null);
+  const canSearch = hasIndexedText || hasDocuments;
 
   const handleSearch = async (event) => {
     event.preventDefault();
@@ -26,6 +38,9 @@ export default function TextSearch({ caseId, hasIndexedText }) {
         top_k: 8,
       });
       setResults(response.data);
+      if (onResults) {
+        onResults(response.data.results || []);
+      }
     } catch (err) {
       setError(err.response?.data?.detail || "Text search failed.");
     } finally {
@@ -35,32 +50,38 @@ export default function TextSearch({ caseId, hasIndexedText }) {
 
   return (
     <section className={styles.searchSection}>
-      <h3 className={styles.sectionTitle}>Text search (Phase 5)</h3>
+      <h3 className={styles.sectionTitle}>Text search (Phase 7 — unified)</h3>
       <p className={styles.hint}>
-        Semantic search over Whisper transcripts (temporary Person B index — Person D
-        RAG will replace later). Try words you know were spoken.
+        Merges <strong>Person D Page Index</strong> (PDF/TXT/CSV) with{" "}
+        <strong>Whisper transcripts</strong> (indexed audio). Results show a source badge.
       </p>
 
-      {!hasIndexedText ? (
+      {!canSearch ? (
         <p className={styles.infoText}>
-          Upload audio and wait until status is <strong>indexed</strong>. If status is{" "}
-          <strong>done</strong>, click <strong>Index text</strong> on the audio card.
+          Upload a PDF/TXT/CSV (text extracted on upload) and/or audio (wait until{" "}
+          <strong>indexed</strong>, or click <strong>Index text</strong>).
         </p>
-      ) : null}
+      ) : (
+        <p className={styles.infoText}>
+          Ready: {hasDocuments ? "documents" : null}
+          {hasDocuments && hasIndexedText ? " + " : null}
+          {hasIndexedText ? "indexed audio" : null}
+        </p>
+      )}
 
       <form className={styles.searchForm} onSubmit={handleSearch}>
         <input
           type="text"
           className={styles.searchInput}
-          placeholder="e.g. murder in Thane, testing English..."
+          placeholder="e.g. bank transfer, Thane, suspect name…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          disabled={loading || !hasIndexedText}
+          disabled={loading || !canSearch}
         />
         <button
           type="submit"
           className={styles.primaryBtn}
-          disabled={loading || !hasIndexedText}
+          disabled={loading || !canSearch}
         >
           {loading ? "Searching…" : "Search text"}
         </button>
@@ -76,20 +97,30 @@ export default function TextSearch({ caseId, hasIndexedText }) {
           </p>
           {results.message ? <p className={styles.warnText}>{results.message}</p> : null}
           <div className={styles.searchGrid}>
-            {results.results.map((hit) => (
+            {(results.results || []).map((hit) => (
               <article className={styles.searchHitText} key={`${hit.chunk_id}-${hit.rank}`}>
                 <div className={styles.badgeRow}>
                   <span className={styles.confidenceBadge}>
                     {(hit.confidence * 100).toFixed(0)}% match
                   </span>
+                  <span
+                    className={
+                      hit.source === "page_index" ? styles.llavaBadge : styles.clipOnlyBadge
+                    }
+                  >
+                    {sourceLabel(hit.source)}
+                  </span>
                   {hit.speaker_label ? (
                     <span className={styles.clipOnlyBadge}>{hit.speaker_label}</span>
                   ) : null}
+                  {hit.metadata?.title ? (
+                    <span className={styles.clipOnlyBadge}>{hit.metadata.title}</span>
+                  ) : null}
                 </div>
-                <p className={styles.searchClaim}>{hit.text}</p>
+                <p className={styles.searchClaim}>{hit.text || hit.claim}</p>
                 <p className={styles.itemText}>
                   Rank #{hit.rank}
-                  {hit.start_ms != null
+                  {hit.start_ms
                     ? ` · ${(hit.start_ms / 1000).toFixed(1)}s–${(hit.end_ms / 1000).toFixed(1)}s`
                     : ""}
                 </p>

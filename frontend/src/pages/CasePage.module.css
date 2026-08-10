@@ -407,6 +407,20 @@
   gap: 6px;
 }
 
+.narrativeBox {
+  margin: 10px 0 0;
+  padding: 12px;
+  background: #0d1b2a;
+  border: 1px solid #2f4861;
+  border-radius: 8px;
+  color: #e8f1f8;
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  overflow-x: auto;
+}
+
 @media (max-width: 640px) {
   .searchHit {
     grid-template-columns: 1fr;

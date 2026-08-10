@@ -1,6 +1,6 @@
-"""Vector Intelligence Agent — semantic search over case text. [Person B — Phase 5]
+"""Vector Intelligence Agent — semantic search over case text. [Person B — Phase 7]
 
-Uses app.rag.retriever.fetch_context (temporary B impl until Person D Page Index).
+Uses app.rag.retriever.fetch_context (unified: Person D Page Index + transcript Qdrant).
 """
 
 from typing import List
@@ -24,6 +24,7 @@ class VectorIntelligenceAgent(BaseAgent):
                 or chunk.get("source_evidence_id")
                 or ""
             )
+            source = chunk.get("source") or (chunk.get("metadata") or {}).get("source")
             findings.append(
                 Finding(
                     id=str(uuid.uuid4()),
@@ -36,7 +37,7 @@ class VectorIntelligenceAgent(BaseAgent):
                     source_evidence_ids=[evidence_id] if evidence_id else [],
                     timestamp_ms=chunk.get("start_ms") or chunk.get("timestamp_ms"),
                     metadata={
-                        "source": chunk.get("source", "rag"),
+                        "source": source or "rag",
                         "chunk_id": chunk.get("chunk_id"),
                         **(chunk.get("metadata") or {}),
                     },

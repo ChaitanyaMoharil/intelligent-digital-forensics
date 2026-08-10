@@ -59,6 +59,7 @@ class EvidenceOut(BaseModel):
     processing_status: str
     frame_count: int = 0
     indexed_frame_count: int = 0
+    has_extracted_text: bool = False
     ingested_at: datetime
 
 
@@ -105,6 +106,7 @@ def evidence_to_out(db: Session, evidence: EvidenceFile) -> EvidenceOut:
         processing_status=evidence.processing_status or "pending",
         frame_count=frame_count,
         indexed_frame_count=indexed_count,
+        has_extracted_text=bool(evidence.extracted_text and str(evidence.extracted_text).strip()),
         ingested_at=evidence.ingested_at,
     )
 
