@@ -73,15 +73,22 @@ def process_audio(self, evidence_id: str):
             evidence.processing_status = "done"
             db.commit()
 
+            from app.agents.vector_intelligence_agent.text_indexer import (
+                index_transcript_segments,
+            )
+            index_transcript_segments.delay(str(evidence_id))
+
             return {
                 "status": "success",
                 "evidence_id": evidence_id,
                 "language": language,
                 "segments_extracted": len(segments_stored),
-                "full_text_preview": full_text[:200]
+                "full_text_preview": full_text[:200],
+                "text_indexing_queued": True,
             }
 
     except Exception as e:
+        db.rollback()
         evidence = db.query(EvidenceFile).filter(
             EvidenceFile.id == evidence_id
         ).first()

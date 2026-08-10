@@ -28,8 +28,12 @@ def ensure_collection(client: QdrantClient, name: str, size: int = VECTOR_SIZE) 
     print(f"created: {name}")
 
 
+def video_frames_collection_name(case_id: str) -> str:
+    return f"video_frames_{str(case_id).replace('-', '_')}"
+
+
 def ensure_video_frames_collection(client: QdrantClient, case_id: str) -> None:
-    ensure_collection(client, f"video_frames_{case_id}")
+    ensure_collection(client, video_frames_collection_name(case_id))
 
 
 def main() -> None:

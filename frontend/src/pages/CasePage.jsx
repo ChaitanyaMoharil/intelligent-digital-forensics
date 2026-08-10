@@ -1,10 +1,34 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../hooks/useApi";
 import Navbar from "../components/Navbar";
+import FrameThumbnail from "../components/FrameThumbnail";
+import VideoSearch from "../components/VideoSearch";
+import TextSearch from "../components/TextSearch";
+import DocRagSearch from "../components/DocRagSearch";
+import ReportPanel from "../components/ReportPanel";
 import styles from "./CasePage.module.css";
 
 const STATUS_OPTIONS = ["open", "pending", "closed", "archived"];
+const ACTIVE_PROCESSING = new Set(["pending", "processing", "indexing"]);
+
+function statusBadgeClass(status) {
+  switch (status) {
+    case "indexed":
+      return styles.badgeIndexed;
+    case "done":
+      return styles.badgeDone;
+    case "index_failed":
+      return styles.badgeFailed;
+    case "failed":
+      return styles.badgeFailed;
+    case "processing":
+    case "indexing":
+      return styles.badgeBusy;
+    default:
+      return styles.badgePending;
+  }
+}
 
 function CasePage() {
   const { id } = useParams();
@@ -12,6 +36,8 @@ function CasePage() {
   const [caseData, setCaseData] = useState(null);
   const [evidenceList, setEvidenceList] = useState([]);
   const [auditList, setAuditList] = useState([]);
+  const [framesByEvidence, setFramesByEvidence] = useState({});
+  const [expandedEvidence, setExpandedEvidence] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -19,12 +45,13 @@ function CasePage() {
   const [uploadError, setUploadError] = useState("");
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [statusError, setStatusError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
+  const [lastTextHits, setLastTextHits] = useState([]);
 
-  const username = localStorage.getItem("username") || localStorage.getItem("full_name") || "Investigator";
+  const username =
+    localStorage.getItem("username") || localStorage.getItem("full_name") || "Investigator";
 
-  const loadCaseData = async () => {
-    setLoading(true);
-    setError("");
+  const loadCaseData = useCallback(async () => {
     try {
       const [caseRes, evidenceRes, auditRes] = await Promise.all([
         api.get(`/cases/${id}`),
@@ -34,16 +61,51 @@ function CasePage() {
       setCaseData(caseRes.data);
       setEvidenceList(evidenceRes.data);
       setAuditList(auditRes.data);
+      setError("");
+      return evidenceRes.data;
     } catch (err) {
       setError(err.response?.data?.detail || "Failed to load case details.");
+      return [];
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  const loadFrames = useCallback(
+    async (evidenceId) => {
+      try {
+        const res = await api.get(`/cases/${id}/evidence/${evidenceId}/frames`);
+        setFramesByEvidence((prev) => ({ ...prev, [evidenceId]: res.data }));
+      } catch {
+        setFramesByEvidence((prev) => ({ ...prev, [evidenceId]: [] }));
+      }
+    },
+    [id]
+  );
 
   useEffect(() => {
+    setLoading(true);
     loadCaseData();
-  }, [id]);
+  }, [loadCaseData]);
+
+  // Auto-poll while any evidence is still extracting/indexing
+  useEffect(() => {
+    const needsPoll = evidenceList.some((item) => ACTIVE_PROCESSING.has(item.processing_status));
+    if (!needsPoll) {
+      return undefined;
+    }
+    const timer = setInterval(async () => {
+      const fresh = await loadCaseData();
+      fresh
+        .filter((item) => item.file_type === "video" && ["done", "indexed"].includes(item.processing_status))
+        .forEach((item) => {
+          if (expandedEvidence[item.id]) {
+            loadFrames(item.id);
+          }
+        });
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [evidenceList, expandedEvidence, loadCaseData, loadFrames]);
 
   const handleStatusChange = async (event) => {
     const nextStatus = event.target.value;
@@ -67,6 +129,7 @@ function CasePage() {
       return;
     }
     setUploadError("");
+    setActionMessage("");
     setUploading(true);
     setUploadProgress(0);
     try {
@@ -82,6 +145,17 @@ function CasePage() {
         }
       });
 
+      setActionMessage(
+        file.type.startsWith("video/")
+          ? "Video uploaded. Watch status: pending → processing → done → indexing → indexed."
+          : file.type.startsWith("audio/")
+            ? "Audio uploaded. Wait for transcription, then Index text if needed."
+            : file.type === "application/pdf" ||
+                file.type === "text/plain" ||
+                file.type === "text/csv"
+              ? "Document uploaded. Text is extracted immediately for Person D Page Index."
+              : "Evidence uploaded."
+      );
       await loadCaseData();
     } catch (err) {
       setUploadError(err.response?.data?.detail || "Failed to upload evidence.");
@@ -89,6 +163,27 @@ function CasePage() {
       setUploading(false);
       setTimeout(() => setUploadProgress(0), 300);
       event.target.value = "";
+    }
+  };
+
+  const toggleFrames = async (evidenceId) => {
+    const next = !expandedEvidence[evidenceId];
+    setExpandedEvidence((prev) => ({ ...prev, [evidenceId]: next }));
+    if (next && !framesByEvidence[evidenceId]) {
+      await loadFrames(evidenceId);
+    } else if (next) {
+      await loadFrames(evidenceId);
+    }
+  };
+
+  const handleReindex = async (evidenceId) => {
+    setActionMessage("");
+    try {
+      await api.post(`/cases/${id}/evidence/${evidenceId}/index`);
+      setActionMessage("Re-indexing queued. Status should move to indexing → indexed.");
+      await loadCaseData();
+    } catch (err) {
+      setUploadError(err.response?.data?.detail || "Failed to queue indexing.");
     }
   };
 
@@ -101,6 +196,38 @@ function CasePage() {
     }),
     []
   );
+
+  const hasIndexedVideo = useMemo(
+    () =>
+      evidenceList.some(
+        (item) => item.file_type === "video" && item.processing_status === "indexed"
+      ),
+    [evidenceList]
+  );
+
+  const hasIndexedText = useMemo(
+    () =>
+      evidenceList.some(
+        (item) => item.file_type === "audio" && item.processing_status === "indexed"
+      ),
+    [evidenceList]
+  );
+
+  const hasDocuments = useMemo(
+    () => evidenceList.some((item) => item.has_extracted_text),
+    [evidenceList]
+  );
+
+  const handleIndexText = async (evidenceId) => {
+    setActionMessage("");
+    try {
+      await api.post(`/cases/${id}/evidence/${evidenceId}/index-text`);
+      setActionMessage("Text indexing queued. Status should move to indexing → indexed.");
+      await loadCaseData();
+    } catch (err) {
+      setUploadError(err.response?.data?.detail || "Failed to queue text indexing.");
+    }
+  };
 
   return (
     <div className={styles.page}>
@@ -146,6 +273,10 @@ function CasePage() {
 
           <section className={styles.card}>
             <h3 className={styles.sectionTitle}>Evidence</h3>
+            <p className={styles.hint}>
+              Upload video (CLIP), audio (transcripts), or PDF/TXT/CSV (Person D extracts text
+              on upload — look for <strong>Document text ready</strong>).
+            </p>
             <label className={styles.uploadLabel} htmlFor="evidenceUpload">
               Upload Evidence
             </label>
@@ -160,6 +291,7 @@ function CasePage() {
 
             {uploading ? <p className={styles.infoText}>Uploading... {uploadProgress}%</p> : null}
             {uploadError ? <p className={styles.errorText}>{uploadError}</p> : null}
+            {actionMessage ? <p className={styles.successText}>{actionMessage}</p> : null}
 
             <div className={styles.list}>
               {evidenceList.length === 0 ? (
@@ -170,16 +302,116 @@ function CasePage() {
                     <div className={styles.itemTop}>
                       <span className={styles.icon}>{evidenceIconMap[item.file_type] || "📄"}</span>
                       <strong>{item.original_filename}</strong>
+                      <span className={`${styles.badge} ${statusBadgeClass(item.processing_status)}`}>
+                        {item.processing_status || "pending"}
+                      </span>
                     </div>
-                    <p className={styles.itemText}>Hash: {item.sha256_hash.slice(0, 16)}</p>
+                    <p className={styles.itemText}>Type: {item.file_type}</p>
+                    {item.has_extracted_text ? (
+                      <p className={styles.successText}>Document text ready (Page Index)</p>
+                    ) : null}
+                    <p className={styles.itemText}>Hash: {item.sha256_hash.slice(0, 16)}…</p>
                     <p className={styles.itemText}>Size: {item.file_size_bytes} bytes</p>
                     <p className={styles.itemText}>
                       Ingested: {new Date(item.ingested_at).toLocaleString()}
                     </p>
+                    {item.file_type === "video" ? (
+                      <>
+                        <p className={styles.itemText}>
+                          Frames: {item.frame_count} · Indexed in Qdrant: {item.indexed_frame_count}
+                        </p>
+                        <div className={styles.actionRow}>
+                          <button
+                            type="button"
+                            className={styles.secondaryBtn}
+                            onClick={() => toggleFrames(item.id)}
+                            disabled={item.frame_count === 0 && ACTIVE_PROCESSING.has(item.processing_status)}
+                          >
+                            {expandedEvidence[item.id] ? "Hide frames" : "Show frames"}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.secondaryBtn}
+                            onClick={() => handleReindex(item.id)}
+                            disabled={item.frame_count === 0 || ACTIVE_PROCESSING.has(item.processing_status)}
+                          >
+                            Re-index CLIP
+                          </button>
+                        </div>
+                        {expandedEvidence[item.id] ? (
+                          <div className={styles.frameGrid}>
+                            {(framesByEvidence[item.id] || []).length === 0 ? (
+                              <p className={styles.infoText}>
+                                {item.frame_count === 0
+                                  ? "No frames yet — wait for processing to finish."
+                                  : "Loading frames…"}
+                              </p>
+                            ) : (
+                              framesByEvidence[item.id].map((frame) => (
+                                <figure className={styles.frameCard} key={frame.id}>
+                                  <FrameThumbnail
+                                    caseId={id}
+                                    evidenceId={item.id}
+                                    frameId={frame.id}
+                                    frameNumber={frame.frame_number}
+                                  />
+                                  <figcaption className={styles.frameCaption}>
+                                    #{frame.frame_number} · {(frame.timestamp_ms / 1000).toFixed(1)}s
+                                    <span
+                                      className={`${styles.dot} ${
+                                        frame.indexed ? styles.dotOn : styles.dotOff
+                                      }`}
+                                      title={frame.indexed ? "In Qdrant" : "Not indexed"}
+                                    />
+                                  </figcaption>
+                                </figure>
+                              ))
+                            )}
+                          </div>
+                        ) : null}
+                      </>
+                    ) : null}
+                    {item.file_type === "audio" ? (
+                      <div className={styles.actionRow}>
+                        <button
+                          type="button"
+                          className={styles.secondaryBtn}
+                          onClick={() => handleIndexText(item.id)}
+                          disabled={ACTIVE_PROCESSING.has(item.processing_status)}
+                        >
+                          Index text
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 ))
               )}
             </div>
+          </section>
+
+          <section className={styles.card}>
+            <VideoSearch caseId={id} hasIndexedVideo={hasIndexedVideo} />
+          </section>
+
+          <section className={styles.card}>
+            <TextSearch
+              caseId={id}
+              hasIndexedText={hasIndexedText}
+              hasDocuments={hasDocuments}
+              onResults={setLastTextHits}
+            />
+          </section>
+
+          <section className={styles.card}>
+            <DocRagSearch caseId={id} hasDocuments={hasDocuments} />
+          </section>
+
+          <section className={styles.card}>
+            <ReportPanel
+              caseId={id}
+              caseTitle={caseData.title}
+              lastTextHits={lastTextHits}
+            />
           </section>
 
           <section className={styles.card}>

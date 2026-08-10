@@ -12,6 +12,15 @@ minio_client = Minio(
     secure=False
 )
 
+# Separate client for browser-facing presigned URLs (host must match what the browser uses)
+_public_host = settings.MINIO_PUBLIC_URL.replace("http://", "").replace("https://", "")
+presign_client = Minio(
+    _public_host,
+    access_key=settings.MINIO_ROOT_USER,
+    secret_key=settings.MINIO_ROOT_PASSWORD,
+    secure=settings.MINIO_PUBLIC_URL.startswith("https"),
+)
+
 EVIDENCE_BUCKET = "idf-evidence"
 
 def ensure_bucket_exists():
@@ -35,9 +44,10 @@ def upload_file_to_minio(
     return f"{EVIDENCE_BUCKET}/{minio_path}"
 
 def get_file_url(minio_path: str, expires_hours: int = 1) -> str:
+    """Presigned GET URL using the public MinIO host (valid signature for browser)."""
     from datetime import timedelta
-    return minio_client.presigned_get_object(
+    return presign_client.presigned_get_object(
         EVIDENCE_BUCKET,
         minio_path,
-        expires=timedelta(hours=expires_hours)
+        expires=timedelta(hours=expires_hours),
     )

@@ -124,17 +124,22 @@ def process_video(self, evidence_id: str):
 
             db.commit()
 
-            # Mark as done
+            # Mark frames extracted, then queue CLIP → Qdrant indexing
             evidence.processing_status = "done"
             db.commit()
+
+            from app.agents.video_intelligence_agent.frame_indexer import index_video_frames
+            index_video_frames.delay(str(evidence_id))
 
             return {
                 "status": "success",
                 "evidence_id": evidence_id,
-                "frames_extracted": len(frames_stored)
+                "frames_extracted": len(frames_stored),
+                "indexing_queued": True,
             }
 
     except Exception as e:
+        db.rollback()
         evidence = db.query(EvidenceFile).filter(
             EvidenceFile.id == evidence_id
         ).first()
