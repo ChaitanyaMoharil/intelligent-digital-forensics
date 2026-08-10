@@ -24,3 +24,4 @@ qdrant_data/
 
 # Logs
 *.log
+output_report.pdf
