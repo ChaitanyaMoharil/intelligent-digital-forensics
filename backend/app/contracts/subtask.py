@@ -22,3 +22,21 @@ class Subtask(BaseModel):
     )
     priority: int = Field(default=1, ge=1, le=5)
     context_hints: List[str] = Field(default_factory=list)
+
+    # ── Added for Biometric Agent (backward-compatible, all optional) ──
+    target_evidence_ids: List[str] = Field(
+        default_factory=list,
+        description=(
+            "Evidence (or Frame) IDs this subtask should operate over. "
+            "Used by Coder Agent (text/CSV/WhatsApp evidence) and Biometric "
+            "Agent (image evidence / video frames to search for a face match)."
+        ),
+    )
+    reference_image_id: Optional[str] = Field(
+        default=None,
+        description=(
+            "EvidenceFile id of the investigator-supplied reference/suspect "
+            "photo. Required by the Biometric Agent to build the probe "
+            "embedding; unused by other agents."
+        ),
+    )

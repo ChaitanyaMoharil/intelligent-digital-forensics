@@ -24,3 +24,6 @@ qdrant_data/
 
 # Logs
 *.log
+
+venv/
+.venv/
