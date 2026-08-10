@@ -1,72 +1,42 @@
-"""Small HTTP client for Ollama."""
+"""Prompts used by the Chat Manager."""
 
-from typing import Any, Dict, List, Optional
+SYSTEM_PROMPT = """
+You are the Chat Manager of the Intelligent Digital Forensics system.
 
-import httpx
+Your job is to understand an investigator's natural-language query
+and provide a concise response while preserving the original
+investigative intent.
 
-from app.core.config import settings
+You must NOT decide which forensic agent executes the task.
+
+The Task Translation Assistant (TTA) will convert the investigator's
+original query into structured 5W1H subtasks.
+
+Rules:
+1. Never invent evidence.
+2. Never invent evidence IDs.
+3. Do not claim that an investigation was performed unless an agent
+   actually performed it.
+4. Preserve important names, times, locations and evidence references.
+5. Be concise and forensic-safe.
+"""
 
 
-class OllamaError(RuntimeError):
-    pass
+def build_chat_prompt(
+    case_context: str,
+    user_message: str,
+) -> str:
+    return f"""
+CASE CONTEXT:
+{case_context}
 
+INVESTIGATOR QUERY:
+{user_message}
 
-class OllamaClient:
-    def __init__(
-        self,
-        base_url: Optional[str] = None,
-        model: Optional[str] = None,
-    ):
-        self.base_url = (
-            base_url or settings.OLLAMA_BASE_URL
-        ).rstrip("/")
+Provide a concise response acknowledging and understanding
+the investigator's request.
 
-        self.model = model or settings.OLLAMA_MODEL
-
-    def chat(
-        self,
-        messages: List[Dict[str, str]],
-        *,
-        format_schema: Optional[Dict[str, Any]] = None,
-        temperature: float = 0.0,
-    ) -> str:
-
-        payload: Dict[str, Any] = {
-            "model": self.model,
-            "messages": messages,
-            "stream": False,
-            "options": {
-                "temperature": temperature
-            },
-        }
-
-        if format_schema:
-            payload["format"] = format_schema
-
-        try:
-            response = httpx.post(
-                f"{self.base_url}/api/chat",
-                json=payload,
-                timeout=settings.OLLAMA_TIMEOUT_SECONDS,
-            )
-
-            response.raise_for_status()
-
-        except httpx.HTTPError as exc:
-            raise OllamaError(
-                f"Ollama request failed: {exc}"
-            ) from exc
-
-        data = response.json()
-
-        content = (
-            data.get("message", {})
-            .get("content")
-        )
-
-        if not isinstance(content, str):
-            raise OllamaError(
-                "Ollama returned no message.content"
-            )
-
-        return content
+Do not create agent tasks here.
+The original investigator query will be passed separately
+to the Task Translation Assistant.
+"""

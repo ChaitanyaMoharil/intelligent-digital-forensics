@@ -1,21 +1,42 @@
-"""WebSocket streaming of agent progress. [Person A] — TODO"""
+"""WebSocket streaming of query progress."""
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+import asyncio
 
-router = APIRouter(tags=["WebSocket"])
+from fastapi import (
+    APIRouter,
+    WebSocket,
+    WebSocketDisconnect,
+)
+
+from app.core.events import subscribe
 
 
-@router.websocket("/ws/cases/{case_id}/progress")
-async def agent_progress_stream(websocket: WebSocket, case_id: str):
+router = APIRouter(
+    tags=["WebSocket"]
+)
+
+
+@router.websocket(
+    "/ws/cases/{case_id}/progress"
+)
+async def agent_progress_stream(
+    websocket: WebSocket,
+    case_id: str,
+):
+
     await websocket.accept()
+
     try:
-        await websocket.send_json({
-            "type": "status",
-            "case_id": case_id,
-            "message": "WebSocket connected — agent progress streaming not implemented yet",
-        })
-        while True:
-            # Keep connection; real impl will push agent events
-            await websocket.receive_text()
+
+        async for event in subscribe(case_id):
+
+            await websocket.send_json(event)
+
+            if event.get("type") == "query_completed":
+                break
+
     except WebSocketDisconnect:
+        return
+
+    except asyncio.CancelledError:
         return

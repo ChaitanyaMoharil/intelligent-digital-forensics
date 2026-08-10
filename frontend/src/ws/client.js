@@ -1,12 +1,22 @@
-/** WebSocket client for agent progress streaming. [Person A] */
-
 const WS_BASE =
-  process.env.REACT_APP_WS_URL ||
+  import.meta?.env?.VITE_WS_URL ||
   `ws://${window.location.hostname}:8000`;
 
-export function connectProgressSocket(caseId, onMessage) {
-  const url = `${WS_BASE}/ws/cases/${caseId}/progress`;
+export function connectProgressSocket(
+  caseId,
+  onMessage
+) {
+  const url =
+    `${WS_BASE}/ws/cases/${caseId}/progress`;
+
   const socket = new WebSocket(url);
+
+  socket.onopen = () => {
+    onMessage({
+      type: "connected",
+      case_id: caseId,
+    });
+  };
 
   socket.onmessage = (event) => {
     try {
@@ -17,7 +27,10 @@ export function connectProgressSocket(caseId, onMessage) {
   };
 
   socket.onerror = () => {
-    onMessage({ type: "error", message: "WebSocket connection failed" });
+    onMessage({
+      type: "error",
+      message: "WebSocket connection failed",
+    });
   };
 
   return socket;

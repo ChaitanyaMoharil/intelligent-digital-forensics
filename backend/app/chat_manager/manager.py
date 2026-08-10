@@ -1,4 +1,4 @@
-"""Chat Manager: case context + Ollama/LLaMA."""
+"""Chat Manager — investigator query -> LLaMA response."""
 
 from typing import Dict
 
@@ -7,20 +7,16 @@ from app.chat_manager.prompts import (
     SYSTEM_PROMPT,
     build_chat_prompt,
 )
-
 from app.core.config import settings
 from app.db.database import SessionLocal
-
 from app.models.case import Case
 from app.models.evidence import EvidenceFile
 
 
 def _build_case_context(case_id: str) -> str:
-
     db = SessionLocal()
 
     try:
-
         case = (
             db.query(Case)
             .filter(Case.id == case_id)
@@ -28,18 +24,12 @@ def _build_case_context(case_id: str) -> str:
         )
 
         if not case:
-            raise ValueError(
-                f"Case {case_id} not found"
-            )
+            raise ValueError(f"Case {case_id} not found")
 
         evidence = (
             db.query(EvidenceFile)
-            .filter(
-                EvidenceFile.case_id == case.id
-            )
-            .order_by(
-                EvidenceFile.ingested_at.asc()
-            )
+            .filter(EvidenceFile.case_id == case.id)
+            .order_by(EvidenceFile.ingested_at.asc())
             .all()
         )
 
@@ -55,21 +45,15 @@ def _build_case_context(case_id: str) -> str:
         ]
 
         if evidence:
-
             for item in evidence:
-
                 lines.append(
                     f"- evidence_id={item.id}; "
                     f"file={item.original_filename}; "
                     f"type={item.file_type}; "
                     f"hash={item.sha256_hash}"
                 )
-
         else:
-
-            lines.append(
-                "- No evidence files uploaded yet."
-            )
+            lines.append("- No evidence files uploaded yet.")
 
         return "\n".join(lines)
 
@@ -77,34 +61,26 @@ def _build_case_context(case_id: str) -> str:
         db.close()
 
 
-def run_chat(
+async def run_chat(
     case_id: str,
     user_message: str,
 ) -> Dict:
+    """
+    Chat Manager entry point.
 
-    case_context = _build_case_context(
-        case_id
-    )
+    Important:
+    The original investigator query is preserved in
+    query_for_tta and is NOT replaced by the LLM response.
+    """
 
-    # =========================
-    # Local development mode
-    # =========================
+    case_context = _build_case_context(case_id)
 
     if settings.LLM_MOCK:
-
         response = (
-            "Mock Chat Manager response. "
-            "The investigator query has been "
-            "received and is ready for task "
-            "decomposition."
+            "I understand the investigator request. "
+            "The query is ready for forensic task decomposition."
         )
-
-    # =========================
-    # Real LLaMA / Ollama
-    # =========================
-
     else:
-
         client = OllamaClient()
 
         response = client.chat(
@@ -129,9 +105,5 @@ def run_chat(
         "query": user_message,
         "assistant_response": response,
         "case_context": case_context,
-
-        # IMPORTANT:
-        # TTA receives the investigator's original query,
-        # not the Chat Manager's natural-language answer.
         "query_for_tta": user_message,
     }

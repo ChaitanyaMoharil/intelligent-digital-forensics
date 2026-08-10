@@ -1,4 +1,4 @@
-"""Small HTTP client for Ollama."""
+"""Async HTTP client for Ollama."""
 
 from typing import Any, Dict, List, Optional
 
@@ -23,7 +23,7 @@ class OllamaClient:
 
         self.model = model or settings.OLLAMA_MODEL
 
-    def chat(
+    async def chat(
         self,
         messages: List[Dict[str, str]],
         *,
@@ -36,7 +36,7 @@ class OllamaClient:
             "messages": messages,
             "stream": False,
             "options": {
-                "temperature": temperature
+                "temperature": temperature,
             },
         }
 
@@ -44,13 +44,16 @@ class OllamaClient:
             payload["format"] = format_schema
 
         try:
-            response = httpx.post(
-                f"{self.base_url}/api/chat",
-                json=payload,
-                timeout=settings.OLLAMA_TIMEOUT_SECONDS,
-            )
+            async with httpx.AsyncClient(
+                timeout=settings.OLLAMA_TIMEOUT_SECONDS
+            ) as client:
 
-            response.raise_for_status()
+                response = await client.post(
+                    f"{self.base_url}/api/chat",
+                    json=payload,
+                )
+
+                response.raise_for_status()
 
         except httpx.HTTPError as exc:
             raise OllamaError(
@@ -70,3 +73,28 @@ class OllamaClient:
             )
 
         return content
+
+    async def is_ready(self) -> bool:
+        try:
+            async with httpx.AsyncClient(timeout=5) as client:
+                response = await client.get(
+                    f"{self.base_url}/api/tags"
+                )
+
+                if response.status_code != 200:
+                    return False
+
+                models = [
+                    model["name"]
+                    for model in response.json().get(
+                        "models", []
+                    )
+                ]
+
+                return any(
+                    self.model in model
+                    for model in models
+                )
+
+        except Exception:
+            return False

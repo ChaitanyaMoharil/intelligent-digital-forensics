@@ -125,7 +125,7 @@ def _mock_subtasks(
     return tasks
 
 
-def decompose(
+async def decompose(
     case_id: str,
     query: str,
     case_context: str = "",
@@ -174,7 +174,7 @@ def decompose(
 
         try:
 
-            raw = client.chat(
+            raw = await client.chat(
                 [
                     {
                         "role": "system",
