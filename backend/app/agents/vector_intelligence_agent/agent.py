@@ -19,7 +19,11 @@ class VectorIntelligenceAgent(BaseAgent):
         chunks = fetch_context(subtask.case_id, subtask.query, top_k=8)
         findings: List[Finding] = []
         for chunk in chunks:
-            evidence_id = chunk.get("evidence_id") or ""
+            evidence_id = (
+                chunk.get("evidence_id")
+                or chunk.get("source_evidence_id")
+                or ""
+            )
             findings.append(
                 Finding(
                     id=str(uuid.uuid4()),

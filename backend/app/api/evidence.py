@@ -24,6 +24,7 @@ from app.agents.video_intelligence_agent.frame_extractor import (
     frames_to_dicts,
     count_indexed_frames,
 )
+from app.rag.text_extract import extract_text_from_bytes
 
 router = APIRouter(prefix="/cases/{case_id}/evidence", tags=["Evidence"])
 
@@ -131,6 +132,7 @@ async def upload_evidence(
     file_data = await file.read()
     sha256 = hashlib.sha256(file_data).hexdigest()
     file_size = len(file_data)
+    extracted = extract_text_from_bytes(file_data, ALLOWED_TYPES[content_type], file.filename)
 
     existing = db.query(EvidenceFile).filter(
         EvidenceFile.case_id == case_id,
@@ -159,6 +161,7 @@ async def upload_evidence(
         sha256_hash=sha256,
         file_size_bytes=file_size,
         processing_status="pending",
+        extracted_text=extracted,
     )
     db.add(evidence)
     db.commit()

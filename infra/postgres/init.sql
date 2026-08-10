@@ -101,6 +101,9 @@ VALUES (
 ALTER TABLE evidence_files 
 ADD COLUMN IF NOT EXISTS processing_status VARCHAR(50) DEFAULT 'pending';
 
+ALTER TABLE evidence_files
+ADD COLUMN IF NOT EXISTS extracted_text TEXT;
+
 -- Query log for TTA
 CREATE TABLE IF NOT EXISTS query_log (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
