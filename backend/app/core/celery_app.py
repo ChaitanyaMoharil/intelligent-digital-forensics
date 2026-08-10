@@ -1,6 +1,9 @@
 from celery import Celery
 from app.core.config import settings
 
+# Register all ORM tables before workers run tasks (fixes FK metadata in Celery)
+import app.models  # noqa: F401
+
 celery_app = Celery(
     "idf_worker",
     broker=settings.REDIS_URL,
@@ -8,6 +11,11 @@ celery_app = Celery(
     include=[
         "app.agents.video_processor",
         "app.agents.audio_processor",
+        "app.agents.video_intelligence_agent.frame_indexer",
+        "app.agents.video_intelligence_agent.video_search",
+        "app.agents.video_intelligence_agent.biometric_handoff",
+        "app.agents.vector_intelligence_agent.text_indexer",
+        "app.agents.vector_intelligence_agent.text_search",
     ]
 )
 

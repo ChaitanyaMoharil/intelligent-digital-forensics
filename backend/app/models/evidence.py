@@ -14,4 +14,5 @@ class EvidenceFile(Base):
     minio_path = Column(String(500), nullable=False)
     sha256_hash = Column(String(64), nullable=False)
     file_size_bytes = Column(BigInteger)
+    processing_status = Column(String(50), default="pending")
     ingested_at = Column(DateTime, server_default=func.now())

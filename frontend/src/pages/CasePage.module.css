@@ -87,6 +87,7 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+  flex-wrap: wrap;
 }
 
 .icon {
@@ -105,4 +106,309 @@
 
 .errorText {
   color: #ff9c9c;
+}
+
+.successText {
+  color: #8fd19e;
+}
+
+.hint {
+  color: #a8c0d4;
+  font-size: 0.92rem;
+  margin: 0 0 12px 0;
+}
+
+.badge {
+  margin-left: auto;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.badgePending {
+  background: #243447;
+  border-color: #4a6278;
+  color: #d6e2ec;
+}
+
+.badgeBusy {
+  background: #3d2f12;
+  border-color: #c9a227;
+  color: #ffe08a;
+}
+
+.badgeDone {
+  background: #1a3348;
+  border-color: #2e86c1;
+  color: #9fd0ff;
+}
+
+.badgeIndexed {
+  background: #143528;
+  border-color: #2ecc71;
+  color: #8fd19e;
+}
+
+.badgeFailed {
+  background: #3a1c1c;
+  border-color: #e74c3c;
+  color: #ff9c9c;
+}
+
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.secondaryBtn {
+  border: 1px solid #2e86c1;
+  background: transparent;
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.secondaryBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.secondaryBtn:not(:disabled):hover {
+  background-color: #1b4f72;
+}
+
+.frameGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.frameCard {
+  margin: 0;
+  background: #10243a;
+  border: 1px solid #2f4861;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.frameImg {
+  display: block;
+  width: 100%;
+  height: 90px;
+  object-fit: cover;
+  background: #0a1520;
+}
+
+.framePlaceholder {
+  height: 90px;
+  display: grid;
+  place-items: center;
+  color: #8aa0b4;
+  font-size: 0.85rem;
+}
+
+.frameCaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  font-size: 0.75rem;
+  color: #c7d5e0;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dotOn {
+  background: #2ecc71;
+}
+
+.dotOff {
+  background: #7f8c9a;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 12px;
+  }
+
+  .frameGrid {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  }
+
+  .searchForm {
+    flex-direction: column;
+  }
+
+  .primaryBtn {
+    width: 100%;
+  }
+}
+
+.searchSection {
+  margin: 0;
+}
+
+.searchForm {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.searchInput {
+  flex: 1;
+  background-color: #0d1b2a;
+  border: 1px solid #2f4861;
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.searchInput:disabled {
+  opacity: 0.6;
+}
+
+.primaryBtn {
+  border: 1px solid #2ecc71;
+  background: #1a4d32;
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 10px 16px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.primaryBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.primaryBtn:not(:disabled):hover {
+  background: #22774a;
+}
+
+.searchResults {
+  margin-top: 12px;
+}
+
+.searchGrid {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.searchHit {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 12px;
+  background: #0d1b2a;
+  border: 1px solid #2f4861;
+  border-radius: 10px;
+  padding: 10px;
+  overflow: hidden;
+}
+
+.searchHitBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.confidenceBadge {
+  align-self: flex-start;
+  font-size: 0.75rem;
+  background: #1a3348;
+  border: 1px solid #2e86c1;
+  color: #9fd0ff;
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
+.searchClaim {
+  margin: 0;
+  color: #e8f1f8;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.rerankToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c7d5e0;
+  font-size: 0.9rem;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.rerankToggle input {
+  accent-color: #2ecc71;
+}
+
+.warnText {
+  color: #ffe08a;
+  font-size: 0.9rem;
+}
+
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.llavaBadge {
+  font-size: 0.75rem;
+  background: #143528;
+  border: 1px solid #2ecc71;
+  color: #8fd19e;
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
+.bioBadge {
+  font-size: 0.75rem;
+  background: #3d2f12;
+  border: 1px solid #c9a227;
+  color: #ffe08a;
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
+.clipOnlyBadge {
+  font-size: 0.75rem;
+  background: #243447;
+  border: 1px solid #4a6278;
+  color: #c7d5e0;
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
+.searchHitText {
+  background: #0d1b2a;
+  border: 1px solid #2f4861;
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .searchHit {
+    grid-template-columns: 1fr;
+  }
 }
