@@ -39,46 +39,42 @@ function LoginPage() {
     }
   };
 
-  return (
-    <div className={styles.container}>
-      <form className={styles.card} onSubmit={handleSubmit}>
-        <h1 className={styles.logo}>IDF - Intelligent Digital Forensic System</h1>
-        <p className={styles.subtitle}>Secure Investigator Access</p>
-
-        <label className={styles.label} htmlFor="username">
-          Username
-        </label>
-        <input
-          id="username"
-          type="text"
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-          className={styles.input}
-          placeholder="Enter username"
-          required
-        />
-
-        <label className={styles.label} htmlFor="password">
-          Password
-        </label>
-        <input
-          id="password"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className={styles.input}
-          placeholder="Enter password"
-          required
-        />
-
-        {error ? <p className={styles.error}>{error}</p> : null}
-
-        <button type="submit" className={styles.button} disabled={loading}>
-          {loading ? "Loading..." : "Login"}
-        </button>
-      </form>
+return (
+  <div className={styles.container}>
+    <div className={styles.left}>
+      <div className={styles.brand}><span>◆</span> IDF Console</div>
+      <p className={styles.eyebrow}>AGENTIC MULTI-MODAL FORENSIC INTELLIGENCE</p>
+      <h1 className={styles.headline}>Evidence in. Correlated, cited findings out.</h1>
+      <p className={styles.desc}>
+        Upload seized video, audio, images and documents. Specialist agents extract,
+        embed and index each modality, a fusion layer correlates them, and every
+        finding stays traceable to its source frame, timestamp or page.
+      </p>
+      <ul className={styles.features}>
+        <li>Video & audio intelligence agents</li>
+        <li>Biometric matching with C-SAFE validation</li>
+        <li>Page-indexed document RAG and PDF reporting</li>
+      </ul>
+      <p className={styles.footerNote}>chain-of-custody · sha256 verified · audit logged</p>
     </div>
-  );
+
+    <form className={styles.card} onSubmit={handleSubmit}>
+      <h2 className={styles.cardTitle}>Investigator sign-in</h2>
+      <p className={styles.cardSub}>Access is restricted to authorised case personnel.</p>
+
+      <label className={styles.label}>USERNAME</label>
+      <input value={username} onChange={(e) => setUsername(e.target.value)} required />
+
+      <label className={styles.label}>PASSWORD</label>
+      <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+
+      {error && <p className={styles.error}>{error}</p>}
+      <button className="btn-primary" type="submit" disabled={loading} style={{width: "100%", marginTop: 8}}>
+        {loading ? "Signing in..." : "Enter console"}
+      </button>
+    </form>
+  </div>
+);
 }
 
 export default LoginPage;
