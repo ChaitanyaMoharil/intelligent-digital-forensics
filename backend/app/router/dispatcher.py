@@ -1,92 +1,61 @@
-"""Static dictionary-based task dispatcher."""
+"""Static dictionary-based task dispatcher.
+
+Agents are imported lazily so FastAPI can start without torch / InsightFace
+(those live in the celery image or are optional on first biometric call).
+"""
 
 import asyncio
 from typing import Dict, List
 
 from app.agents.base_agent import BaseAgent
-from app.agents.coder_agent.agent import CoderAgent
-from app.agents.vector_intelligence_agent.agent import (
-    VectorIntelligenceAgent,
-)
-from app.agents.video_intelligence_agent.agent import (
-    VideoIntelligenceAgent,
-)
-from app.agents.biometric_agent.agent import (
-    BiometricAgent,
-)
-
 from app.contracts.subtask import Subtask
 from app.contracts.finding import Finding
 
-
-AGENT_REGISTRY: Dict[str, BaseAgent] = {
-    "video": VideoIntelligenceAgent(),
-    "vector": VectorIntelligenceAgent(),
-    "coder": CoderAgent(),
-    "biometric": BiometricAgent(),
-}
+_AGENT_REGISTRY: Dict[str, BaseAgent] | None = None
 
 
-async def _run_agent(
-    agent: BaseAgent,
-    subtask: Subtask,
-) -> List[Finding]:
+def _get_registry() -> Dict[str, BaseAgent]:
+    global _AGENT_REGISTRY
+    if _AGENT_REGISTRY is not None:
+        return _AGENT_REGISTRY
 
-    # Current agents are synchronous.
-    # Run them outside the event loop.
-    return await asyncio.to_thread(
-        agent.run,
-        subtask,
-    )
+    from app.agents.coder_agent.agent import CoderAgent
+    from app.agents.vector_intelligence_agent.agent import VectorIntelligenceAgent
+    from app.agents.video_intelligence_agent.agent import VideoIntelligenceAgent
+    from app.agents.biometric_agent.dispatch_agent import BiometricDispatchAgent
+
+    _AGENT_REGISTRY = {
+        "video": VideoIntelligenceAgent(),
+        "vector": VectorIntelligenceAgent(),
+        "coder": CoderAgent(),
+        "biometric": BiometricDispatchAgent(),
+    }
+    return _AGENT_REGISTRY
 
 
-async def dispatch(
-    subtasks: List[Subtask],
-) -> List[Finding]:
+async def _run_agent(agent: BaseAgent, subtask: Subtask) -> List[Finding]:
+    return await asyncio.to_thread(agent.run, subtask)
 
+
+async def dispatch(subtasks: List[Subtask]) -> List[Finding]:
     if not subtasks:
         return []
 
+    registry = _get_registry()
     tasks = []
 
     for subtask in subtasks:
-
-        agent = AGENT_REGISTRY.get(
-            subtask.target_agent
-        )
-
+        agent = registry.get(subtask.target_agent)
         if agent is None:
-            raise ValueError(
-                f"Unknown target_agent: "
-                f"{subtask.target_agent}"
-            )
+            raise ValueError(f"Unknown target_agent: {subtask.target_agent}")
+        tasks.append(_run_agent(agent, subtask))
 
-        tasks.append(
-            _run_agent(
-                agent,
-                subtask,
-            )
-        )
-
-    results = await asyncio.gather(
-        *tasks,
-        return_exceptions=True,
-    )
+    results = await asyncio.gather(*tasks, return_exceptions=True)
 
     findings: List[Finding] = []
-
     for result in results:
-
-        print("ROUTER RESULT:", repr(result))
-
         if isinstance(result, Exception):
-            print(
-                "AGENT ERROR:",
-                type(result).__name__,
-                str(result),
-            )
             continue
-
         findings.extend(result)
 
     return findings

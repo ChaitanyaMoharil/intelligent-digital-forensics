@@ -1,16 +1,18 @@
-"""Handoff suspicious frames to Biometric Agent. [Person B — Phase 6]
-
-Does NOT run face match (Person C). Queues a handoff record Person C can consume.
-"""
+"""Handoff suspicious frames to Person C Biometric Agent and run the match."""
 
 from __future__ import annotations
 
+import json
 import re
+import uuid
 from typing import Any, Dict, List, Optional
+
+from sqlalchemy import text
 
 from app.core.celery_app import celery_app
 from app.db.database import SessionLocal
-from sqlalchemy import text
+from app.contracts.subtask import Subtask
+from app.tta.evidence_bind import get_reference_image_ids
 
 FACE_HINT_RE = re.compile(
     r"\b(face|faces|person|people|man|woman|suspect|who|identity|biometric)\b",
@@ -53,30 +55,7 @@ def select_frames_for_handoff(
     return selected
 
 
-def handoff_to_biometric(
-    case_id: str,
-    frame_ids: list,
-    *,
-    query: str = "",
-    frames: Optional[List[Dict[str, Any]]] = None,
-) -> dict:
-    """
-    Record a biometric handoff for Person C.
-
-    frame_ids: list of frame UUID strings
-    frames: optional rich payloads (evidence_id, timestamp, etc.)
-    """
-    payload = {
-        "case_id": str(case_id),
-        "query": query,
-        "frame_ids": [str(f) for f in frame_ids],
-        "frames": frames or [{"frame_id": str(f)} for f in frame_ids],
-        "status": "pending_biometric",
-        "target_agent": "biometric",
-        "note": "Queued by Person B Video Intelligence — Person C should process",
-    }
-
-    # Persist lightly in agent_results for team visibility
+def _persist_handoff(payload: dict) -> None:
     db = SessionLocal()
     try:
         db.execute(
@@ -87,11 +66,11 @@ def handoff_to_biometric(
                 """
             ),
             {
-                "case_id": str(case_id),
+                "case_id": str(payload["case_id"]),
                 "agent_name": "biometric_handoff",
-                "query": query or "biometric_handoff",
-                "result": __import__("json").dumps(payload),
-                "confidence": None,
+                "query": payload.get("query") or "biometric_handoff",
+                "result": json.dumps(payload),
+                "confidence": payload.get("finding_count"),
             },
         )
         db.commit()
@@ -101,6 +80,71 @@ def handoff_to_biometric(
     finally:
         db.close()
 
+
+def handoff_to_biometric(
+    case_id: str,
+    frame_ids: list,
+    *,
+    query: str = "",
+    frames: Optional[List[Dict[str, Any]]] = None,
+) -> dict:
+    """Queue + run Person C face match on selected video frames."""
+    from app.agents.biometric_agent.agent import BiometricAgent
+
+    frame_id_list = [str(f) for f in frame_ids if f]
+    reference_ids = get_reference_image_ids(case_id)
+
+    payload: Dict[str, Any] = {
+        "case_id": str(case_id),
+        "query": query,
+        "frame_ids": frame_id_list,
+        "frames": frames or [{"frame_id": fid} for fid in frame_id_list],
+        "target_agent": "biometric",
+        "reference_image_ids": reference_ids,
+        "findings": [],
+        "finding_count": 0,
+        "suspect_count": len(reference_ids),
+    }
+
+    if not reference_ids:
+        payload["status"] = "skipped_no_reference"
+        payload["note"] = "Mark at least one image as Suspect before video→biometric handoff."
+        _persist_handoff(payload)
+        return payload
+
+    if not frame_id_list:
+        payload["status"] = "skipped_no_frames"
+        _persist_handoff(payload)
+        return payload
+
+    all_findings = []
+    for reference_id in reference_ids:
+        subtask = Subtask(
+            id=str(uuid.uuid4()),
+            case_id=str(case_id),
+            query=query or "match faces in video frames",
+            who=None,
+            what="video→biometric handoff",
+            when=None,
+            where=None,
+            why="face-related video query",
+            how="biometric",
+            target_agent="biometric",
+            priority=1,
+            context_hints=["source=video_intelligence_handoff"],
+            reference_image_id=reference_id,
+            target_evidence_ids=frame_id_list,
+        )
+        all_findings.extend(BiometricAgent().run(subtask))
+
+    payload["findings"] = [finding.model_dump(mode="json") for finding in all_findings]
+    payload["finding_count"] = len(all_findings)
+    payload["status"] = "completed"
+    payload["note"] = (
+        f"Video Intelligence handed frames to Biometric Agent "
+        f"for {len(reference_ids)} suspect(s)."
+    )
+    _persist_handoff(payload)
     return payload
 
 

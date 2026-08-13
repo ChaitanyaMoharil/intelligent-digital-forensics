@@ -16,6 +16,7 @@ celery_app = Celery(
         "app.agents.video_intelligence_agent.biometric_handoff",
         "app.agents.vector_intelligence_agent.text_indexer",
         "app.agents.vector_intelligence_agent.text_search",
+        "app.agents.biometric_agent.tasks",
     ]
 )
 

@@ -5,7 +5,6 @@ import styles from "./Sidebar.module.css";
 const NAV_ITEMS = [
   { to: "/dashboard", label: "Caseload" },
   { to: "/cases", label: "Cases" },
-  { to: "/search", label: "Global search" },
   { to: "/audit", label: "Audit trail" },
 ];
 

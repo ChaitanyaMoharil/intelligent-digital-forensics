@@ -7,10 +7,13 @@ InsightFace buffalo_l/ArcFace only (no training).
 
 from __future__ import annotations
 
+import logging
 import os
 import tempfile
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 from sqlalchemy.orm import Session
 
@@ -56,16 +59,27 @@ class BiometricAgent(BaseAgent):
         db = self._db or SessionLocal()
         try:
             if not subtask.reference_image_id or not subtask.target_evidence_ids:
+                logger.warning(
+                    "biometric skip: missing reference_image_id or target_evidence_ids"
+                )
                 return []
 
-            reference_embedding = self._get_reference_embedding(db, subtask)
-            if reference_embedding is None:
+            reference = self._get_reference_embedding(db, subtask)
+            if reference is None:
+                logger.warning("biometric skip: no usable face on reference image")
                 return []
+            reference_embedding, reference_filename = reference
 
             findings: List[Finding] = []
             for target_id in subtask.target_evidence_ids:
                 findings.extend(
-                    self._process_target(db, subtask, target_id, reference_embedding)
+                    self._process_target(
+                        db,
+                        subtask,
+                        target_id,
+                        reference_embedding,
+                        reference_filename,
+                    )
                 )
             return findings
         finally:
@@ -87,6 +101,7 @@ class BiometricAgent(BaseAgent):
         try:
             faces = detect_faces(local_path)
         except Exception:
+            logger.exception("biometric: face detect failed on reference image")
             return None
         finally:
             self._cleanup(local_path)
@@ -97,7 +112,7 @@ class BiometricAgent(BaseAgent):
         # Largest face by bbox area is the most likely intentional subject
         # in a reference/suspect photo.
         largest = max(faces, key=lambda f: self._bbox_area(f["bbox"]))
-        return largest["embedding"]
+        return largest["embedding"], evidence.original_filename
 
     # ------------------------------------------------------------------
     def _process_target(
@@ -106,6 +121,7 @@ class BiometricAgent(BaseAgent):
         subtask: Subtask,
         target_id: str,
         reference_embedding,
+        reference_filename: Optional[str] = None,
     ) -> List[Finding]:
         target = self._resolve_target(db, subtask.case_id, target_id)
         if target is None:
@@ -132,7 +148,11 @@ class BiometricAgent(BaseAgent):
 
         findings: List[Finding] = []
         for m in matches:
-            findings.append(self._build_finding(subtask, kind, record, target_id, m))
+            findings.append(
+                self._build_finding(
+                    subtask, kind, record, target_id, m, reference_filename
+                )
+            )
         return findings
 
     # ------------------------------------------------------------------
@@ -143,6 +163,7 @@ class BiometricAgent(BaseAgent):
         record: Any,
         target_id: str,
         match: Dict[str, Any],
+        reference_filename: Optional[str] = None,
     ) -> Finding:
         similarity = match["similarity"]
         is_match = match["is_match"]
@@ -151,16 +172,17 @@ class BiometricAgent(BaseAgent):
         if kind == "frame":
             source_evidence_id = str(record.evidence_file_id)
             timestamp_ms = record.timestamp_ms
-            target_label = f"video frame {record.frame_number} (frame_id={record.id})"
+            target_label = f"video frame {record.frame_number}"
         else:
             source_evidence_id = str(record.id)
             timestamp_ms = None
-            target_label = f"image '{record.original_filename}'"
+            target_label = f"'{record.original_filename}'"
 
+        suspect_label = f"suspect '{reference_filename}'" if reference_filename else "the suspect photo"
         verb = "matches" if is_match else "does not clearly match"
         claim = (
-            f"Detected face in {target_label} {verb} the reference/suspect "
-            f"image (cosine similarity {similarity:.3f}, threshold {self.threshold:.2f})."
+            f"{target_label} {verb} {suspect_label} "
+            f"(cosine {similarity:.3f}, threshold {self.threshold:.2f})."
         )
 
         return Finding(
@@ -177,8 +199,10 @@ class BiometricAgent(BaseAgent):
                 "match": is_match,
                 "bbox": match.get("bbox"),
                 "reference_image_id": subtask.reference_image_id,
+                "reference_filename": reference_filename,
                 "target_evidence_id": target_id,
                 "target_kind": kind,
+                "target_filename": getattr(record, "original_filename", None),
                 "det_score": match.get("det_score"),
             },
         )

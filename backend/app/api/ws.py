@@ -23,6 +23,8 @@ async def agent_progress_stream(
     websocket: WebSocket,
     case_id: str,
 ):
+    # Optional token from the UI; progress is case-scoped, not a secret channel.
+    _token = websocket.query_params.get("token")
 
     await websocket.accept()
 

@@ -1,26 +1,57 @@
-/** Live agent progress via WebSocket. [Person A] — TODO */
 import { useEffect, useState } from "react";
-import { connectProgressSocket } from "../ws/client";
+import {
+  connectProgressSocket,
+  isPipelineEvent,
+  labelProgressEvent,
+} from "../ws/client";
+import styles from "../pages/CasePage.module.css";
 
-export default function AgentProgressStream({ caseId }) {
+export default function AgentProgressStream({ caseId, clearSignal }) {
   const [events, setEvents] = useState([]);
+  const [connected, setConnected] = useState(false);
+
+  useEffect(() => {
+    setEvents([]);
+  }, [clearSignal]);
 
   useEffect(() => {
     if (!caseId) return undefined;
     const socket = connectProgressSocket(caseId, (msg) => {
-      setEvents((prev) => [...prev, msg]);
+      if (msg?.type === "connected") {
+        setConnected(true);
+        return;
+      }
+      if (msg?.type === "error") {
+        setConnected(false);
+        return;
+      }
+      if (isPipelineEvent(msg)) {
+        setEvents((prev) => [...prev, { ...msg, at: Date.now() }]);
+      }
     });
-    return () => socket?.close();
+    return () => {
+      setConnected(false);
+      socket.gracefulClose?.() || socket.close();
+    };
   }, [caseId]);
 
   return (
-    <section>
-      <h3>Agent progress</h3>
-      <ul>
-        {events.map((e, i) => (
-          <li key={i}>{typeof e === "string" ? e : JSON.stringify(e)}</li>
-        ))}
-      </ul>
+    <section className={styles.searchSection} style={{ marginTop: 12 }}>
+      <p className={styles.infoText}>
+        Live progress:{" "}
+        <strong>{connected ? "connected" : "connecting…"}</strong>
+      </p>
+      {events.length === 0 ? (
+        <p className={styles.hint}>Submit a query to see Chat → TTA → agents steps.</p>
+      ) : (
+        <ol className={styles.progressList}>
+          {events.map((event, index) => (
+            <li key={`${event.at}-${index}`} className={styles.itemText}>
+              {labelProgressEvent(event)}
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

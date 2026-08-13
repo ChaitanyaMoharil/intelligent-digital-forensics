@@ -14,6 +14,7 @@ SEARCH_VIDEO = (
 SEARCH_TEXT = (
     "app.agents.vector_intelligence_agent.text_search.search_text"
 )
+RUN_BIOMETRIC = "app.agents.biometric_agent.tasks.run_biometric"
 
 
 def queue_index_video_frames(evidence_id: str):
@@ -55,3 +56,15 @@ def run_text_search(
         args=[str(case_id), query, top_k],
     )
     return async_result.get(timeout=timeout)
+
+
+def run_biometric(subtask, timeout: int = 300) -> list:
+    """Run Person C InsightFace match on the celery worker."""
+    from app.contracts.finding import Finding
+
+    async_result = celery_app.send_task(
+        RUN_BIOMETRIC,
+        args=[subtask.model_dump(mode="json")],
+    )
+    raw = async_result.get(timeout=timeout) or []
+    return [Finding.model_validate(item) for item in raw]

@@ -17,3 +17,5 @@ class EvidenceFile(Base):
     processing_status = Column(String(50), default="pending")
     ingested_at = Column(DateTime, server_default=func.now())
     extracted_text = Column(Text, nullable=True)
+    # suspect = probe photo; scene = CCTV/still to search; auto = infer from filename
+    evidence_role = Column(String(20), nullable=True, default="auto")

@@ -6,7 +6,6 @@ import io
 from typing import List, Optional
 
 import numpy as np
-import torch
 from PIL import Image
 from app.core.config import settings
 
@@ -21,6 +20,7 @@ def _load_model():
     if _model is not None:
         return
 
+    import torch
     import open_clip
 
     _device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -41,6 +41,8 @@ def _load_model():
 
 
 def embed_image_bytes(image_bytes: bytes) -> List[float]:
+    import torch
+
     _load_model()
     image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     image_tensor = _preprocess(image).unsqueeze(0).to(_device)
@@ -56,6 +58,8 @@ def embed_image_path(path: str) -> List[float]:
 
 
 def embed_text(text: str) -> List[float]:
+    import torch
+
     _load_model()
     tokens = _tokenizer([text]).to(_device)
     with torch.no_grad():

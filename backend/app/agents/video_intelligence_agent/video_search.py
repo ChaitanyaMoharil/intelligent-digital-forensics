@@ -147,8 +147,10 @@ def search_video_task(
             )
             pipeline["biometric_handoff"] = {
                 "queued": True,
+                "ran": biometric.get("status") == "completed",
                 "frame_count": len(frames),
                 "status": biometric.get("status"),
+                "finding_count": biometric.get("finding_count", 0),
             }
             for hit in hits:
                 if hit.get("frame_id") in {f["frame_id"] for f in frames}:

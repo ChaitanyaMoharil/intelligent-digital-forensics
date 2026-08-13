@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import api from "../hooks/useApi";
 import FrameThumbnail from "./FrameThumbnail";
+import SuspectMatchBoard from "./SuspectMatchBoard";
 import styles from "../pages/CasePage.module.css";
 
-export default function VideoSearch({ caseId, hasIndexedVideo }) {
+export default function VideoSearch({ caseId, hasIndexedVideo, evidenceList = [] }) {
   const [query, setQuery] = useState("");
   const [useRerank, setUseRerank] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -115,11 +116,26 @@ export default function VideoSearch({ caseId, hasIndexedVideo }) {
           {results.message ? (
             <p className={styles.warnText}>{results.message}</p>
           ) : null}
-          {results.biometric_handoff?.status === "pending_biometric" ? (
+          {results.biometric_handoff?.status === "completed" ? (
             <p className={styles.successText}>
-              Phase 6: Biometric handoff queued (
-              {results.biometric_handoff.frame_ids?.length || 0} frames) for Person C.
+              Video → biometric: {results.biometric_handoff.suspect_count || 1} suspect
+              {(results.biometric_handoff.suspect_count || 1) === 1 ? "" : "s"} ·{" "}
+              {results.biometric_handoff.finding_count || 0} comparison
+              {(results.biometric_handoff.finding_count || 0) === 1 ? "" : "s"} ·{" "}
+              {results.biometric_handoff.frame_ids?.length || 0} frame
+              {(results.biometric_handoff.frame_ids?.length || 0) === 1 ? "" : "s"}.
             </p>
+          ) : null}
+          {results.biometric_handoff?.status === "skipped_no_reference" ? (
+            <p className={styles.warnText}>
+              Mark at least one image as Suspect on the Evidence tab before face search.
+            </p>
+          ) : null}
+          {results.biometric_handoff?.findings?.length ? (
+            <SuspectMatchBoard
+              findings={results.biometric_handoff.findings}
+              evidenceList={evidenceList}
+            />
           ) : null}
           <div className={styles.searchGrid}>
             {results.results.map((hit) => (

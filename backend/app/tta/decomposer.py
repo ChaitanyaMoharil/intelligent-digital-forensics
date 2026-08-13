@@ -19,6 +19,7 @@ from app.tta.redis_cache import (
     make_query_hash,
     set_cached_subtasks,
 )
+from app.tta.evidence_bind import bind_evidence_to_subtasks
 
 
 def _mock_subtasks(
@@ -60,6 +61,10 @@ def _mock_subtasks(
             "camera",
             "frame",
             "footage",
+            "people",
+            "standing",
+            "entrance",
+            "clip",
         ]
     ):
         add(
@@ -75,11 +80,13 @@ def _mock_subtasks(
             "who",
             "suspect",
             "identity",
+            "match",
+            "biometric",
         ]
     ):
         add(
             "biometric",
-            "person/face identity evidence",
+            "match reference/suspect photo against case images and frames",
         )
 
     if any(
@@ -133,13 +140,13 @@ async def decompose(
 
     query_hash = make_query_hash(query)
 
-    cached = get_cached_subtasks(
-        case_id,
-        query_hash,
-    )
-
-    if cached:
-        return cached
+    if not settings.LLM_MOCK:
+        cached = get_cached_subtasks(
+            case_id,
+            query_hash,
+        )
+        if cached:
+            return bind_evidence_to_subtasks(case_id, cached)
 
     # =========================
     # Dell development
@@ -151,14 +158,7 @@ async def decompose(
             case_id,
             query,
         )
-
-        set_cached_subtasks(
-            case_id,
-            query_hash,
-            subtasks,
-        )
-
-        return subtasks
+        return bind_evidence_to_subtasks(case_id, subtasks)
 
     # =========================
     # Real LLaMA
@@ -219,6 +219,8 @@ async def decompose(
                         "TTA returned a subtask "
                         "for the wrong case"
                     )
+
+            subtasks = bind_evidence_to_subtasks(case_id, subtasks)
 
             set_cached_subtasks(
                 case_id,

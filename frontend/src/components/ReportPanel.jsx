@@ -17,7 +17,9 @@ function hitsToFindings(caseId, hits) {
     agent_name: "vector",
     claim: hit.claim || hit.text || "Untitled finding",
     confidence: Math.min(1, Math.max(Number(hit.confidence) || 0, 0.55)),
-    source_evidence_ids: hit.evidence_id ? [String(hit.evidence_id)] : [],
+    source_evidence_ids: hit.evidence_id
+      ? [String(hit.evidence_id)]
+      : hit.source_evidence_ids || [],
     timestamp_ms: hit.start_ms || null,
     metadata: {
       ...(hit.metadata || {}),
@@ -65,8 +67,27 @@ function demoFindings(caseId) {
   ];
 }
 
+function queryFindingsToPayload(findings) {
+  return (findings || []).map((hit) => ({
+    id: hit.id || newId(),
+    case_id: hit.case_id,
+    subtask_id: hit.subtask_id || "query",
+    agent_name: hit.agent_name || "vector",
+    claim: hit.claim || hit.text || "Untitled finding",
+    confidence: Number(hit.confidence) || 0,
+    source_evidence_ids: hit.source_evidence_ids || [],
+    timestamp_ms: hit.timestamp_ms ?? hit.start_ms ?? null,
+    metadata: hit.metadata || {},
+  }));
+}
+
 /** Person D — C-SAFE + narrative PDF report */
-export default function ReportPanel({ caseId, caseTitle, lastTextHits }) {
+export default function ReportPanel({
+  caseId,
+  caseTitle,
+  lastTextHits,
+  lastQueryFindings,
+}) {
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState("");
@@ -75,6 +96,9 @@ export default function ReportPanel({ caseId, caseTitle, lastTextHits }) {
   const buildFindings = (useDemo) => {
     if (useDemo) {
       return demoFindings(caseId);
+    }
+    if (lastQueryFindings?.length) {
+      return queryFindingsToPayload(lastQueryFindings);
     }
     if (lastTextHits?.length) {
       return hitsToFindings(caseId, lastTextHits);
@@ -89,7 +113,7 @@ export default function ReportPanel({ caseId, caseTitle, lastTextHits }) {
     const findings = buildFindings(useDemo);
     if (!findings) {
       setError(
-        "No search results yet. Run Phase 7 text search first, or use demo findings."
+        "No findings yet. Run Assistant query or text search first, or use demo findings."
       );
       return;
     }
@@ -103,7 +127,9 @@ export default function ReportPanel({ caseId, caseTitle, lastTextHits }) {
       setInfo(
         useDemo
           ? "Preview used demo findings (includes one low-confidence that C-SAFE should drop)."
-          : "Preview used last text-search hits (low scores boosted to ≥0.55 for C-SAFE)."
+          : lastQueryFindings?.length
+            ? "Preview used last Assistant findings (C-SAFE applied on the server)."
+            : "Preview used last text-search hits (low scores boosted to ≥0.55 for C-SAFE)."
       );
     } catch (err) {
       setError(err.response?.data?.detail || "Report preview failed.");
@@ -118,7 +144,7 @@ export default function ReportPanel({ caseId, caseTitle, lastTextHits }) {
     const findings = buildFindings(useDemo);
     if (!findings) {
       setError(
-        "No search results yet. Run Phase 7 text search first, or use demo findings."
+        "No findings yet. Run Assistant query or text search first, or use demo findings."
       );
       return;
     }
@@ -162,8 +188,8 @@ export default function ReportPanel({ caseId, caseTitle, lastTextHits }) {
     <section className={styles.searchSection}>
       <h3 className={styles.sectionTitle}>Forensic report (Person D — C-SAFE + PDF)</h3>
       <p className={styles.hint}>
-        Runs D&apos;s pipeline: C-SAFE filter (≥0.70) → narrative → reportlab PDF. Use last
-        Phase 7 search hits, or demo findings to prove the endpoint.
+        C-SAFE filter (≥0.70) → narrative → PDF. Prefers last <strong>Assistant</strong>{" "}
+        query, then text search, or demo findings.
       </p>
 
       <div className={styles.actionRow}>
@@ -173,7 +199,7 @@ export default function ReportPanel({ caseId, caseTitle, lastTextHits }) {
           disabled={loading}
           onClick={() => handlePreview(false)}
         >
-          Preview from last search
+          Preview last findings
         </button>
         <button
           type="button"
@@ -181,7 +207,7 @@ export default function ReportPanel({ caseId, caseTitle, lastTextHits }) {
           disabled={loading}
           onClick={() => handleDownload(false)}
         >
-          {loading ? "Working…" : "Download PDF (last search)"}
+          {loading ? "Working…" : "Download PDF (last findings)"}
         </button>
       </div>
       <div className={styles.actionRow}>

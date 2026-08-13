@@ -66,6 +66,13 @@ SUBTASK_JSON_SCHEMA = {
                     "type": "string"
                 },
             },
+            "target_evidence_ids": {
+                "type": "array",
+                "items": {"type": "string"},
+            },
+            "reference_image_id": {
+                "type": ["string", "null"],
+            },
         },
     },
 }
@@ -107,9 +114,12 @@ biometric
 For every subtask:
 
 1. Fill the 5W1H fields when possible.
-2. Never invent evidence IDs.
+2. Never invent evidence IDs. Leave reference_image_id and
+   target_evidence_ids empty unless they appear in CASE CONTEXT.
 3. Use only the allowed target_agent values.
 4. Keep priority between 1 and 5.
+5. For biometric, prefer target_agent=biometric when the query
+   asks who someone is or to match a suspect photo.
 
 Return ONLY a JSON array.
 Do not return Markdown.

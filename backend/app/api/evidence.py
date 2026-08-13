@@ -60,6 +60,7 @@ class EvidenceOut(BaseModel):
     frame_count: int = 0
     indexed_frame_count: int = 0
     has_extracted_text: bool = False
+    evidence_role: Optional[str] = "auto"
     ingested_at: datetime
 
 
@@ -107,6 +108,7 @@ def evidence_to_out(db: Session, evidence: EvidenceFile) -> EvidenceOut:
         frame_count=frame_count,
         indexed_frame_count=indexed_count,
         has_extracted_text=bool(evidence.extracted_text and str(evidence.extracted_text).strip()),
+        evidence_role=getattr(evidence, "evidence_role", None) or "auto",
         ingested_at=evidence.ingested_at,
     )
 
@@ -155,6 +157,14 @@ async def upload_evidence(
 
     upload_file_to_minio(file_data, minio_path, content_type)
 
+    name_lower = (file.filename or "").lower()
+    auto_role = "auto"
+    if file_type == "image":
+        if any(h in name_lower for h in ("suspect", "reference", "mugshot", "probe", "id_photo")):
+            auto_role = "suspect"
+        else:
+            auto_role = "scene"
+
     evidence = EvidenceFile(
         case_id=case_id,
         original_filename=file.filename,
@@ -164,6 +174,7 @@ async def upload_evidence(
         file_size_bytes=file_size,
         processing_status="pending",
         extracted_text=extracted,
+        evidence_role=auto_role,
     )
     db.add(evidence)
     db.commit()
@@ -207,6 +218,38 @@ def list_evidence(
         .all()
     )
     return [evidence_to_out(db, f) for f in files]
+
+
+class EvidenceRoleIn(BaseModel):
+    evidence_role: str
+
+
+@router.patch("/{evidence_id}/role", response_model=EvidenceOut)
+def set_evidence_role(
+    case_id: str,
+    evidence_id: str,
+    body: EvidenceRoleIn,
+    db: Session = Depends(get_db),
+    current_investigator: Investigator = Depends(get_current_investigator),
+):
+    get_case_or_404(case_id, current_investigator.id, db)
+    role = (body.evidence_role or "").strip().lower()
+    if role not in ("suspect", "scene", "auto"):
+        raise HTTPException(status_code=400, detail="evidence_role must be suspect, scene, or auto")
+
+    evidence = db.query(EvidenceFile).filter(
+        EvidenceFile.id == evidence_id,
+        EvidenceFile.case_id == case_id,
+    ).first()
+    if not evidence:
+        raise HTTPException(status_code=404, detail="Evidence not found")
+    if evidence.file_type != "image":
+        raise HTTPException(status_code=400, detail="Only images can be marked suspect/scene")
+
+    evidence.evidence_role = role
+    db.commit()
+    db.refresh(evidence)
+    return evidence_to_out(db, evidence)
 
 
 @router.get("/{evidence_id}", response_model=EvidenceWithUrl)

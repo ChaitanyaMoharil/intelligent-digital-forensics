@@ -83,7 +83,7 @@ async def run_chat(
     else:
         client = OllamaClient()
 
-        response = client.chat(
+        response = await client.chat(
             [
                 {
                     "role": "system",

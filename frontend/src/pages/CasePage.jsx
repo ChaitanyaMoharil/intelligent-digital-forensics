@@ -7,6 +7,7 @@ import TextSearch from "../components/TextSearch";
 import DocRagSearch from "../components/DocRagSearch";
 import ReportPanel from "../components/ReportPanel";
 import QueryInterface from "../components/QueryInterface";
+import ImageRoleToggle from "../components/ImageRoleToggle";
 import styles from "./CasePage.module.css";
 
 const STATUS_OPTIONS = ["open", "pending", "closed", "archived"];
@@ -48,6 +49,7 @@ function CasePage() {
   const [statusError, setStatusError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [lastTextHits, setLastTextHits] = useState([]);
+  const [lastQueryFindings, setLastQueryFindings] = useState([]);
   const [activeTab, setActiveTab] = useState("overview");
 
   const username =
@@ -219,6 +221,13 @@ function CasePage() {
     [evidenceList]
   );
 
+  const imageEvidence = useMemo(
+    () => evidenceList.filter((item) => item.file_type === "image"),
+    [evidenceList]
+  );
+  const suspectCount = imageEvidence.filter((item) => item.evidence_role === "suspect").length;
+  const sceneCount = imageEvidence.filter((item) => item.evidence_role === "scene").length;
+
   const handleIndexText = async (evidenceId) => {
     setActionMessage("");
     try {
@@ -311,9 +320,18 @@ function CasePage() {
             <section className={styles.card}>
               <h3 className={styles.sectionTitle}>Evidence</h3>
               <p className={styles.hint}>
-                Upload video (CLIP), audio (transcripts), or PDF/TXT/CSV (Person D extracts text
-                on upload — look for <strong>Document text ready</strong>).
+                Upload video, audio, documents, or images. For face match, mark each mugshot
+                as <strong>Suspect</strong> and CCTV stills as <strong>Scene</strong>. Video
+                frames are searched automatically. You can mark several suspects.
               </p>
+              {imageEvidence.length ? (
+                <p className={styles.suspectSummaryLine}>
+                  Suspect list: <strong>{suspectCount}</strong>
+                  {" · "}
+                  Scene stills: <strong>{sceneCount}</strong>
+                  {suspectCount > 6 ? " · only the first 6 suspects are compared" : ""}
+                </p>
+              ) : null}
               <label className={styles.uploadLabel} htmlFor="evidenceUpload">
                 Upload Evidence
               </label>
@@ -344,6 +362,13 @@ function CasePage() {
                         </span>
                       </div>
                       <p className={styles.itemText}>Type: {item.file_type}</p>
+                      {item.file_type === "image" ? (
+                        <ImageRoleToggle
+                          caseId={id}
+                          evidence={item}
+                          onUpdated={loadCaseData}
+                        />
+                      ) : null}
                       {item.has_extracted_text ? (
                         <p className={styles.successText}>Document text ready (Page Index)</p>
                       ) : null}
@@ -430,7 +455,11 @@ function CasePage() {
           {activeTab === "search" && (
             <>
               <section className={styles.card}>
-                <VideoSearch caseId={id} hasIndexedVideo={hasIndexedVideo} />
+                <VideoSearch
+                  caseId={id}
+                  hasIndexedVideo={hasIndexedVideo}
+                  evidenceList={evidenceList}
+                />
               </section>
               <section className={styles.card}>
                 <TextSearch
@@ -448,13 +477,24 @@ function CasePage() {
 
           {activeTab === "assistant" && (
             <section className={styles.card}>
-              <QueryInterface caseId={id} />
+              <QueryInterface
+                caseId={id}
+                evidenceList={evidenceList}
+                onResult={(data) =>
+                  setLastQueryFindings(data?.result?.findings || [])
+                }
+              />
             </section>
           )}
 
           {activeTab === "report" && (
             <section className={styles.card}>
-              <ReportPanel caseId={id} caseTitle={caseData.title} lastTextHits={lastTextHits} />
+              <ReportPanel
+                caseId={id}
+                caseTitle={caseData.title}
+                lastTextHits={lastTextHits}
+                lastQueryFindings={lastQueryFindings}
+              />
             </section>
           )}
 

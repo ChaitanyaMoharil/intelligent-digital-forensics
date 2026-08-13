@@ -76,6 +76,7 @@ async def submit_query(
         result = await run_query(
             case_id=str(case_id),
             query=body.query.strip(),
+            investigator_id=str(current_investigator.id),
         )
 
     except Exception as exc:

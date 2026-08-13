@@ -40,7 +40,12 @@ class Settings(BaseSettings):
     USE_LLAVA_RERANK: bool = False
     RERANK_CLIP_WEIGHT: float = 0.35
     RERANK_LLAVA_WEIGHT: float = 0.65
-    LLM_MOCK: bool = False
+    # true = no Ollama (Dell / VM down). false = Jarvis tunnel.
+    LLM_MOCK: bool = True
+
+    # TTA
+    TTA_MAX_RETRIES: int = 2
+    TTA_CACHE_TTL_SECONDS: int = 3600
 
     @property
     def ollama_endpoint(self) -> str:
@@ -54,20 +59,6 @@ class Settings(BaseSettings):
 
     # Application
     APP_ENV: str = "development"
-
-    # =========================
-    # Person A - LLM
-    # =========================
-    OLLAMA_BASE_URL: str = "http://ollama:11434"
-    OLLAMA_MODEL: str = "llama3.1:8b"
-    OLLAMA_TIMEOUT_SECONDS: int = 180
-
-    # true on Dell, false on Jarvis
-    LLM_MOCK: bool = True
-
-    # TTA
-    TTA_MAX_RETRIES: int = 2
-    TTA_CACHE_TTL_SECONDS: int = 3600
 
     @property
     def DATABASE_URL(self) -> str:
