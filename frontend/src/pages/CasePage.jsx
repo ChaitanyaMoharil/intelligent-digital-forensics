@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../hooks/useApi";
-import Navbar from "../components/Navbar";
 import FrameThumbnail from "../components/FrameThumbnail";
 import VideoSearch from "../components/VideoSearch";
 import TextSearch from "../components/TextSearch";
 import DocRagSearch from "../components/DocRagSearch";
 import ReportPanel from "../components/ReportPanel";
+import QueryInterface from "../components/QueryInterface";
 import styles from "./CasePage.module.css";
 
 const STATUS_OPTIONS = ["open", "pending", "closed", "archived"];
 const ACTIVE_PROCESSING = new Set(["pending", "processing", "indexing"]);
+const TABS = ["overview", "evidence", "search", "assistant", "report", "audit"];
 
 function statusBadgeClass(status) {
   switch (status) {
@@ -47,6 +48,7 @@ function CasePage() {
   const [statusError, setStatusError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [lastTextHits, setLastTextHits] = useState([]);
+  const [activeTab, setActiveTab] = useState("overview");
 
   const username =
     localStorage.getItem("username") || localStorage.getItem("full_name") || "Investigator";
@@ -88,7 +90,6 @@ function CasePage() {
     loadCaseData();
   }, [loadCaseData]);
 
-  // Auto-poll while any evidence is still extracting/indexing
   useEffect(() => {
     const needsPoll = evidenceList.some((item) => ACTIVE_PROCESSING.has(item.processing_status));
     if (!needsPoll) {
@@ -231,9 +232,8 @@ function CasePage() {
 
   return (
     <div className={styles.page}>
-      <Navbar username={username} />
       <button type="button" className={styles.backButton} onClick={() => navigate("/dashboard")}>
-        Back to Dashboard
+        ← Back to Dashboard
       </button>
 
       {loading ? <p className={styles.infoText}>Loading...</p> : null}
@@ -241,206 +241,252 @@ function CasePage() {
 
       {!loading && !error && caseData && (
         <>
-          <section className={styles.card}>
-            <h2 className={styles.caseTitle}>{caseData.case_number}</h2>
-            <p className={styles.row}>
-              <span className={styles.label}>Title:</span> {caseData.title}
-            </p>
-            <p className={styles.row}>
-              <span className={styles.label}>Description:</span> {caseData.description || "N/A"}
-            </p>
-            <p className={styles.row}>
-              <span className={styles.label}>Suspect:</span> {caseData.suspect_name || "N/A"}
-            </p>
-            <div className={styles.statusRow}>
-              <span className={styles.label}>Status:</span>
-              <select
-                className={styles.select}
-                value={caseData.status}
-                onChange={handleStatusChange}
-                disabled={statusUpdating}
-              >
-                {STATUS_OPTIONS.map((statusOption) => (
-                  <option key={statusOption} value={statusOption}>
-                    {statusOption}
-                  </option>
-                ))}
-              </select>
-              {statusUpdating ? <span className={styles.infoText}>Loading...</span> : null}
+          <div className="page-header">
+            <div>
+              <h1 className="page-title">
+                {caseData.case_number} · {caseData.title}
+              </h1>
+              <p className="page-subtitle">
+                Lead {username} · opened {new Date(caseData.created_at).toLocaleDateString()}
+              </p>
             </div>
-            {statusError ? <p className={styles.errorText}>{statusError}</p> : null}
-          </section>
+            <span className={`badge badge-${caseData.status}`}>{caseData.status}</span>
+          </div>
 
-          <section className={styles.card}>
-            <h3 className={styles.sectionTitle}>Evidence</h3>
-            <p className={styles.hint}>
-              Upload video (CLIP), audio (transcripts), or PDF/TXT/CSV (Person D extracts text
-              on upload — look for <strong>Document text ready</strong>).
-            </p>
-            <label className={styles.uploadLabel} htmlFor="evidenceUpload">
-              Upload Evidence
-            </label>
-            <input
-              id="evidenceUpload"
-              type="file"
-              className={styles.fileInput}
-              accept="video/*,audio/*,image/*,application/pdf,text/plain,text/csv"
-              onChange={handleUpload}
-              disabled={uploading}
-            />
+          <div style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--border)", marginBottom: 20 }}>
+            {TABS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setActiveTab(t)}
+                style={{
+                  background: activeTab === t ? "var(--accent-soft)" : "transparent",
+                  color: activeTab === t ? "var(--accent)" : "var(--text-dim)",
+                  border: "none",
+                  borderRadius: "6px 6px 0 0",
+                  padding: "10px 16px",
+                  textTransform: "capitalize",
+                  cursor: "pointer",
+                  fontSize: 13
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
 
-            {uploading ? <p className={styles.infoText}>Uploading... {uploadProgress}%</p> : null}
-            {uploadError ? <p className={styles.errorText}>{uploadError}</p> : null}
-            {actionMessage ? <p className={styles.successText}>{actionMessage}</p> : null}
+          {activeTab === "overview" && (
+            <section className={styles.card}>
+              <h2 className={styles.caseTitle}>{caseData.case_number}</h2>
+              <p className={styles.row}>
+                <span className={styles.label}>Title:</span> {caseData.title}
+              </p>
+              <p className={styles.row}>
+                <span className={styles.label}>Description:</span> {caseData.description || "N/A"}
+              </p>
+              <p className={styles.row}>
+                <span className={styles.label}>Suspect:</span> {caseData.suspect_name || "N/A"}
+              </p>
+              <div className={styles.statusRow}>
+                <span className={styles.label}>Status:</span>
+                <select
+                  className={styles.select}
+                  value={caseData.status}
+                  onChange={handleStatusChange}
+                  disabled={statusUpdating}
+                >
+                  {STATUS_OPTIONS.map((statusOption) => (
+                    <option key={statusOption} value={statusOption}>
+                      {statusOption}
+                    </option>
+                  ))}
+                </select>
+                {statusUpdating ? <span className={styles.infoText}>Loading...</span> : null}
+              </div>
+              {statusError ? <p className={styles.errorText}>{statusError}</p> : null}
+            </section>
+          )}
 
-            <div className={styles.list}>
-              {evidenceList.length === 0 ? (
-                <p className={styles.infoText}>No evidence uploaded yet.</p>
-              ) : (
-                evidenceList.map((item) => (
-                  <div className={styles.listItem} key={item.id}>
-                    <div className={styles.itemTop}>
-                      <span className={styles.icon}>{evidenceIconMap[item.file_type] || "📄"}</span>
-                      <strong>{item.original_filename}</strong>
-                      <span className={`${styles.badge} ${statusBadgeClass(item.processing_status)}`}>
-                        {item.processing_status || "pending"}
-                      </span>
-                    </div>
-                    <p className={styles.itemText}>Type: {item.file_type}</p>
-                    {item.has_extracted_text ? (
-                      <p className={styles.successText}>Document text ready (Page Index)</p>
-                    ) : null}
-                    <p className={styles.itemText}>Hash: {item.sha256_hash.slice(0, 16)}…</p>
-                    <p className={styles.itemText}>Size: {item.file_size_bytes} bytes</p>
-                    <p className={styles.itemText}>
-                      Ingested: {new Date(item.ingested_at).toLocaleString()}
-                    </p>
-                    {item.file_type === "video" ? (
-                      <>
-                        <p className={styles.itemText}>
-                          Frames: {item.frame_count} · Indexed in Qdrant: {item.indexed_frame_count}
-                        </p>
+          {activeTab === "evidence" && (
+            <section className={styles.card}>
+              <h3 className={styles.sectionTitle}>Evidence</h3>
+              <p className={styles.hint}>
+                Upload video (CLIP), audio (transcripts), or PDF/TXT/CSV (Person D extracts text
+                on upload — look for <strong>Document text ready</strong>).
+              </p>
+              <label className={styles.uploadLabel} htmlFor="evidenceUpload">
+                Upload Evidence
+              </label>
+              <input
+                id="evidenceUpload"
+                type="file"
+                className={styles.fileInput}
+                accept="video/*,audio/*,image/*,application/pdf,text/plain,text/csv"
+                onChange={handleUpload}
+                disabled={uploading}
+              />
+
+              {uploading ? <p className={styles.infoText}>Uploading... {uploadProgress}%</p> : null}
+              {uploadError ? <p className={styles.errorText}>{uploadError}</p> : null}
+              {actionMessage ? <p className={styles.successText}>{actionMessage}</p> : null}
+
+              <div className={styles.list}>
+                {evidenceList.length === 0 ? (
+                  <p className={styles.infoText}>No evidence uploaded yet.</p>
+                ) : (
+                  evidenceList.map((item) => (
+                    <div className={styles.listItem} key={item.id}>
+                      <div className={styles.itemTop}>
+                        <span className={styles.icon}>{evidenceIconMap[item.file_type] || "📄"}</span>
+                        <strong>{item.original_filename}</strong>
+                        <span className={`${styles.badge} ${statusBadgeClass(item.processing_status)}`}>
+                          {item.processing_status || "pending"}
+                        </span>
+                      </div>
+                      <p className={styles.itemText}>Type: {item.file_type}</p>
+                      {item.has_extracted_text ? (
+                        <p className={styles.successText}>Document text ready (Page Index)</p>
+                      ) : null}
+                      <p className={styles.itemText}>Hash: {item.sha256_hash.slice(0, 16)}…</p>
+                      <p className={styles.itemText}>Size: {item.file_size_bytes} bytes</p>
+                      <p className={styles.itemText}>
+                        Ingested: {new Date(item.ingested_at).toLocaleString()}
+                      </p>
+                      {item.file_type === "video" ? (
+                        <>
+                          <p className={styles.itemText}>
+                            Frames: {item.frame_count} · Indexed in Qdrant: {item.indexed_frame_count}
+                          </p>
+                          <div className={styles.actionRow}>
+                            <button
+                              type="button"
+                              className={styles.secondaryBtn}
+                              onClick={() => toggleFrames(item.id)}
+                              disabled={item.frame_count === 0 && ACTIVE_PROCESSING.has(item.processing_status)}
+                            >
+                              {expandedEvidence[item.id] ? "Hide frames" : "Show frames"}
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.secondaryBtn}
+                              onClick={() => handleReindex(item.id)}
+                              disabled={item.frame_count === 0 || ACTIVE_PROCESSING.has(item.processing_status)}
+                            >
+                              Re-index CLIP
+                            </button>
+                          </div>
+                          {expandedEvidence[item.id] ? (
+                            <div className={styles.frameGrid}>
+                              {(framesByEvidence[item.id] || []).length === 0 ? (
+                                <p className={styles.infoText}>
+                                  {item.frame_count === 0
+                                    ? "No frames yet — wait for processing to finish."
+                                    : "Loading frames…"}
+                                </p>
+                              ) : (
+                                framesByEvidence[item.id].map((frame) => (
+                                  <figure className={styles.frameCard} key={frame.id}>
+                                    <FrameThumbnail
+                                      caseId={id}
+                                      evidenceId={item.id}
+                                      frameId={frame.id}
+                                      frameNumber={frame.frame_number}
+                                    />
+                                    <figcaption className={styles.frameCaption}>
+                                      #{frame.frame_number} · {(frame.timestamp_ms / 1000).toFixed(1)}s
+                                      <span
+                                        className={`${styles.dot} ${
+                                          frame.indexed ? styles.dotOn : styles.dotOff
+                                        }`}
+                                        title={frame.indexed ? "In Qdrant" : "Not indexed"}
+                                      />
+                                    </figcaption>
+                                  </figure>
+                                ))
+                              )}
+                            </div>
+                          ) : null}
+                        </>
+                      ) : null}
+                      {item.file_type === "audio" ? (
                         <div className={styles.actionRow}>
                           <button
                             type="button"
                             className={styles.secondaryBtn}
-                            onClick={() => toggleFrames(item.id)}
-                            disabled={item.frame_count === 0 && ACTIVE_PROCESSING.has(item.processing_status)}
+                            onClick={() => handleIndexText(item.id)}
+                            disabled={ACTIVE_PROCESSING.has(item.processing_status)}
                           >
-                            {expandedEvidence[item.id] ? "Hide frames" : "Show frames"}
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.secondaryBtn}
-                            onClick={() => handleReindex(item.id)}
-                            disabled={item.frame_count === 0 || ACTIVE_PROCESSING.has(item.processing_status)}
-                          >
-                            Re-index CLIP
+                            Index text
                           </button>
                         </div>
-                        {expandedEvidence[item.id] ? (
-                          <div className={styles.frameGrid}>
-                            {(framesByEvidence[item.id] || []).length === 0 ? (
-                              <p className={styles.infoText}>
-                                {item.frame_count === 0
-                                  ? "No frames yet — wait for processing to finish."
-                                  : "Loading frames…"}
-                              </p>
-                            ) : (
-                              framesByEvidence[item.id].map((frame) => (
-                                <figure className={styles.frameCard} key={frame.id}>
-                                  <FrameThumbnail
-                                    caseId={id}
-                                    evidenceId={item.id}
-                                    frameId={frame.id}
-                                    frameNumber={frame.frame_number}
-                                  />
-                                  <figcaption className={styles.frameCaption}>
-                                    #{frame.frame_number} · {(frame.timestamp_ms / 1000).toFixed(1)}s
-                                    <span
-                                      className={`${styles.dot} ${
-                                        frame.indexed ? styles.dotOn : styles.dotOff
-                                      }`}
-                                      title={frame.indexed ? "In Qdrant" : "Not indexed"}
-                                    />
-                                  </figcaption>
-                                </figure>
-                              ))
-                            )}
-                          </div>
-                        ) : null}
-                      </>
-                    ) : null}
-                    {item.file_type === "audio" ? (
-                      <div className={styles.actionRow}>
-                        <button
-                          type="button"
-                          className={styles.secondaryBtn}
-                          onClick={() => handleIndexText(item.id)}
-                          disabled={ACTIVE_PROCESSING.has(item.processing_status)}
-                        >
-                          Index text
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
+                      ) : null}
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          )}
 
-          <section className={styles.card}>
-            <VideoSearch caseId={id} hasIndexedVideo={hasIndexedVideo} />
-          </section>
+          {activeTab === "search" && (
+            <>
+              <section className={styles.card}>
+                <VideoSearch caseId={id} hasIndexedVideo={hasIndexedVideo} />
+              </section>
+              <section className={styles.card}>
+                <TextSearch
+                  caseId={id}
+                  hasIndexedText={hasIndexedText}
+                  hasDocuments={hasDocuments}
+                  onResults={setLastTextHits}
+                />
+              </section>
+              <section className={styles.card}>
+                <DocRagSearch caseId={id} hasDocuments={hasDocuments} />
+              </section>
+            </>
+          )}
 
-          <section className={styles.card}>
-            <TextSearch
-              caseId={id}
-              hasIndexedText={hasIndexedText}
-              hasDocuments={hasDocuments}
-              onResults={setLastTextHits}
-            />
-          </section>
+          {activeTab === "assistant" && (
+            <section className={styles.card}>
+              <QueryInterface caseId={id} />
+            </section>
+          )}
 
-          <section className={styles.card}>
-            <DocRagSearch caseId={id} hasDocuments={hasDocuments} />
-          </section>
+          {activeTab === "report" && (
+            <section className={styles.card}>
+              <ReportPanel caseId={id} caseTitle={caseData.title} lastTextHits={lastTextHits} />
+            </section>
+          )}
 
-          <section className={styles.card}>
-            <ReportPanel
-              caseId={id}
-              caseTitle={caseData.title}
-              lastTextHits={lastTextHits}
-            />
-          </section>
-
-          <section className={styles.card}>
-            <h3 className={styles.sectionTitle}>Audit Log</h3>
-            <div className={styles.list}>
-              {auditList.length === 0 ? (
-                <p className={styles.infoText}>No audit records found.</p>
-              ) : (
-                auditList.map((entry) => (
-                  <div className={styles.listItem} key={entry.id}>
-                    <p className={styles.itemText}>
-                      <span className={styles.label}>Action:</span> {entry.action}
-                    </p>
-                    <p className={styles.itemText}>
-                      <span className={styles.label}>Details:</span>{" "}
-                      {entry.details ? JSON.stringify(entry.details) : "N/A"}
-                    </p>
-                    <p className={styles.itemText}>
-                      <span className={styles.label}>IP:</span> {entry.ip_address || "N/A"}
-                    </p>
-                    <p className={styles.itemText}>
-                      <span className={styles.label}>Time:</span>{" "}
-                      {new Date(entry.created_at).toLocaleString()}
-                    </p>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
+          {activeTab === "audit" && (
+            <section className={styles.card}>
+              <h3 className={styles.sectionTitle}>Audit Log</h3>
+              <div className={styles.list}>
+                {auditList.length === 0 ? (
+                  <p className={styles.infoText}>No audit records found.</p>
+                ) : (
+                  auditList.map((entry) => (
+                    <div className={styles.listItem} key={entry.id}>
+                      <p className={styles.itemText}>
+                        <span className={styles.label}>Action:</span> {entry.action}
+                      </p>
+                      <p className={styles.itemText}>
+                        <span className={styles.label}>Details:</span>{" "}
+                        {entry.details ? JSON.stringify(entry.details) : "N/A"}
+                      </p>
+                      <p className={styles.itemText}>
+                        <span className={styles.label}>IP:</span> {entry.ip_address || "N/A"}
+                      </p>
+                      <p className={styles.itemText}>
+                        <span className={styles.label}>Time:</span>{" "}
+                        {new Date(entry.created_at).toLocaleString()}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          )}
         </>
       )}
     </div>

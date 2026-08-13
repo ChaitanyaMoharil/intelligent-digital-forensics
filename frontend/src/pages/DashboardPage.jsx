@@ -57,110 +57,67 @@ function DashboardPage() {
     }
   };
 
-  const getStatusClass = (status) => {
-    if (status === "open") return styles.statusOpen;
-    if (status === "closed") return styles.statusClosed;
-    if (status === "pending") return styles.statusPending;
-    return styles.statusArchived;
-  };
+  // keep all existing state/effects/handlers, replace the return() body:
+const stats = [
+  { label: "ACTIVE CASES", value: cases.filter(c => c.status === "open").length },
+  { label: "EVIDENCE ITEMS", value: cases.reduce((s,c) => s + (c.evidence_count||0), 0) },
+];
 
-  return (
-    <div className={styles.page}>
-      <Navbar username={username} />
-
-      <div className={styles.headerRow}>
-        <h2 className={styles.heading}>Cases Dashboard</h2>
-        <button type="button" className={styles.newCaseButton} onClick={() => setShowModal(true)}>
-          New Case
-        </button>
+return (
+  <>
+    <div className="page-header">
+      <div>
+        <h1 className="page-title">Caseload</h1>
+        <p className="page-subtitle">{username}'s active investigations</p>
       </div>
-
-      {loading ? <p className={styles.infoText}>Loading...</p> : null}
-      {error ? <p className={styles.errorText}>{error}</p> : null}
-
-      {!loading && !error && (
-        <div className={styles.caseGrid}>
-          {cases.length === 0 ? (
-            <p className={styles.infoText}>No cases found.</p>
-          ) : (
-            cases.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                className={styles.caseCard}
-                onClick={() => navigate(`/cases/${item.id}`)}
-              >
-                <div className={styles.caseTop}>
-                  <span className={styles.caseNumber}>{item.case_number}</span>
-                  <span className={`${styles.badge} ${getStatusClass(item.status)}`}>{item.status}</span>
-                </div>
-                <h3 className={styles.caseTitle}>{item.title}</h3>
-                <p className={styles.caseText}>Suspect: {item.suspect_name || "N/A"}</p>
-                <p className={styles.caseDate}>
-                  Created: {new Date(item.created_at).toLocaleString()}
-                </p>
-              </button>
-            ))
-          )}
-        </div>
-      )}
-
-      {showModal ? (
-        <div className={styles.modalBackdrop}>
-          <div className={styles.modal}>
-            <h3 className={styles.modalTitle}>Create New Case</h3>
-            <form onSubmit={handleCreateCase} className={styles.modalForm}>
-              <label className={styles.label} htmlFor="title">
-                Title *
-              </label>
-              <input
-                id="title"
-                className={styles.input}
-                value={formData.title}
-                onChange={(event) => setFormData({ ...formData, title: event.target.value })}
-                required
-              />
-
-              <label className={styles.label} htmlFor="description">
-                Description
-              </label>
-              <textarea
-                id="description"
-                className={styles.textarea}
-                value={formData.description}
-                onChange={(event) => setFormData({ ...formData, description: event.target.value })}
-              />
-
-              <label className={styles.label} htmlFor="suspect_name">
-                Suspect Name
-              </label>
-              <input
-                id="suspect_name"
-                className={styles.input}
-                value={formData.suspect_name}
-                onChange={(event) => setFormData({ ...formData, suspect_name: event.target.value })}
-              />
-
-              {createError ? <p className={styles.errorText}>{createError}</p> : null}
-
-              <div className={styles.modalActions}>
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
-                  onClick={() => setShowModal(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className={styles.primaryButton} disabled={creating}>
-                  {creating ? "Loading..." : "Create Case"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
+      <button className="btn-primary" onClick={() => setShowModal(true)}>+ New case</button>
     </div>
-  );
+
+    <div style={{display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16, marginBottom: 24}}>
+      {stats.map(s => (
+        <div className="card" key={s.label}>
+          <div className="mono">{s.label}</div>
+          <div style={{fontSize: 28, fontWeight: 700, marginTop: 6}}>{s.value}</div>
+        </div>
+      ))}
+    </div>
+
+    {loading && <p>Loading…</p>}
+    {error && <p style={{color: "var(--red)"}}>{error}</p>}
+
+    <div className="card">
+      <h3 style={{marginTop: 0}}>Active investigations</h3>
+      {cases.map((c) => (
+        <div key={c.id} onClick={() => navigate(`/cases/${c.id}`)}
+             style={{padding: "14px 0", borderTop: "1px solid var(--border)", cursor: "pointer"}}>
+          <span className="mono" style={{color: "var(--accent)"}}>{c.case_number}</span>{" "}
+          <span className={`badge badge-${c.status}`}>{c.status}</span>
+          <h4 style={{margin: "6px 0 4px"}}>{c.title}</h4>
+          <p style={{color: "var(--text-dim)", fontSize: 13, margin: 0}}>{c.description}</p>
+        </div>
+      ))}
+    </div>
+
+    {showModal && (
+      <div className={styles.modalOverlay}>
+        <form className={styles.modalCard} onSubmit={handleCreateCase}>
+          <h3>New case</h3>
+          <input placeholder="Title" value={formData.title}
+                 onChange={(e) => setFormData({...formData, title: e.target.value})} required />
+          <input placeholder="Description" value={formData.description}
+                 onChange={(e) => setFormData({...formData, description: e.target.value})} />
+          <input placeholder="Suspect name" value={formData.suspect_name}
+                 onChange={(e) => setFormData({...formData, suspect_name: e.target.value})} />
+          {createError && <p style={{color: "var(--red)"}}>{createError}</p>}
+          <div style={{display: "flex", gap: 8, marginTop: 12}}>
+            <button className="btn-primary" type="submit" disabled={creating}>Create</button>
+            <button className="btn-secondary" type="button" onClick={() => setShowModal(false)}>Cancel</button>
+          </div>
+        </form>
+      </div>
+    )}
+  </>
+);
 }
 
 export default DashboardPage;

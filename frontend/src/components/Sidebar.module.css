@@ -1,0 +1,23 @@
+/* src/components/Sidebar.module.css */
+.sidebar {
+  width: 200px; flex-shrink: 0; background: var(--bg-panel);
+  border-right: 1px solid var(--border); padding: 20px 16px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  position: sticky; top: 0; height: 100vh;
+}
+.brand { display: flex; align-items: center; gap: 8px; margin-bottom: 28px; }
+.brandIcon { color: var(--accent); font-size: 18px; }
+.brandName { font-weight: 700; font-size: 14px; }
+.brandSub { font-size: 9px; letter-spacing: 0.08em; color: var(--text-faint); font-family: var(--mono); }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.navItem {
+  color: var(--text-dim); text-decoration: none; font-size: 13px;
+  padding: 9px 10px; border-radius: 6px;
+}
+.navItem:hover { background: rgba(255,255,255,0.03); color: var(--text); }
+.navItemActive { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.userBlock { border-top: 1px solid var(--border); padding-top: 14px; }
+.signedInLabel { font-size: 9px; color: var(--text-faint); font-family: var(--mono); letter-spacing: 0.06em; }
+.userName { font-size: 13px; font-weight: 600; margin-top: 4px; }
+.userUnit { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+.signOut { background: none; border: none; color: var(--accent); font-size: 12px; padding: 8px 0 0; cursor: pointer; }
