@@ -6,6 +6,7 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+venv/
 .venv/
 
 # Environment files
@@ -27,6 +28,6 @@ qdrant_data/
 .idea/
 *.DS_Store
 
-# Logs
+# Logs / generated reports
 *.log
 output_report.pdf
