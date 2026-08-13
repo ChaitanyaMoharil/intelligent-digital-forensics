@@ -24,11 +24,18 @@ def _load_model():
     import open_clip
 
     _device = "cuda" if torch.cuda.is_available() else "cpu"
-    _model, _, _preprocess = open_clip.create_model_and_transforms(
-        settings.CLIP_MODEL_NAME,
-        pretrained=settings.CLIP_PRETRAINED,
-        device=_device,
-    )
+    try:
+        _model, _, _preprocess = open_clip.create_model_and_transforms(
+            settings.CLIP_MODEL_NAME,
+            pretrained=settings.CLIP_PRETRAINED,
+            device=_device,
+        )
+    except Exception as exc:
+        raise RuntimeError(
+            "Failed to load CLIP weights (first run downloads ~354MB). "
+            "Wait for celery download to finish, check internet/DNS, then retry. "
+            f"Detail: {exc}"
+        ) from exc
     _tokenizer = open_clip.get_tokenizer(settings.CLIP_MODEL_NAME)
     _model.eval()
 

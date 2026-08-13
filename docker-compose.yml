@@ -87,6 +87,11 @@ services:
       dockerfile: Dockerfile.celery
     container_name: idf_celery
     env_file: .env
+    environment:
+      # Keep CLIP / Whisper / MiniLM weights across rebuilds
+      TORCH_HOME: /root/.cache/torch
+      HF_HOME: /root/.cache/huggingface
+      TRANSFORMERS_CACHE: /root/.cache/huggingface
     depends_on:
       postgres:
         condition: service_healthy
@@ -98,6 +103,7 @@ services:
         condition: service_started
     volumes:
       - ./backend:/app
+      - celery_model_cache:/root/.cache
     command: celery -A app.core.celery_app worker --loglevel=info --concurrency=2
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -106,3 +112,4 @@ volumes:
   postgres_data:
   minio_data:
   qdrant_data:
+  celery_model_cache:

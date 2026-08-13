@@ -5,7 +5,7 @@ import styles from "../pages/CasePage.module.css";
 
 export default function VideoSearch({ caseId, hasIndexedVideo }) {
   const [query, setQuery] = useState("");
-  const [useRerank, setUseRerank] = useState(true);
+  const [useRerank, setUseRerank] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [results, setResults] = useState(null);
@@ -32,7 +32,20 @@ export default function VideoSearch({ caseId, hasIndexedVideo }) {
       });
       setResults(response.data);
     } catch (err) {
-      setError(err.response?.data?.detail || "Video search failed.");
+      const detail = err.response?.data?.detail || "Video search failed.";
+      const text = String(detail);
+      if (
+        text.includes("name resolution") ||
+        text.includes("urlopen") ||
+        text.includes("CLIP weights")
+      ) {
+        setError(
+          `${detail} — Celery is likely still downloading CLIP (~354MB) after rebuild. ` +
+            "Watch docker logs idf_celery for the % progress, wait until 100%, then retry (LLaVA off)."
+        );
+      } else {
+        setError(detail);
+      }
     } finally {
       setLoading(false);
     }
