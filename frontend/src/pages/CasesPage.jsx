@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../hooks/useApi";
+import CreateCaseModal from "../components/CreateCaseModal";
 import styles from "./CasesPage.module.css";
 
 function CasesPage() {
   const [cases, setCases] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showModal, setShowModal] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -32,6 +34,9 @@ function CasesPage() {
           <h1 className="page-title">Case register</h1>
           <p className="page-subtitle">All investigations assigned to this unit</p>
         </div>
+        <button className="btn-primary" type="button" onClick={() => setShowModal(true)}>
+          + New case
+        </button>
       </div>
 
       {loading && <p className={styles.infoText}>Loading…</p>}
@@ -91,6 +96,11 @@ function CasesPage() {
           </table>
         </div>
       )}
+
+      <CreateCaseModal
+        open={showModal}
+        onClose={() => setShowModal(false)}
+      />
     </>
   );
 }

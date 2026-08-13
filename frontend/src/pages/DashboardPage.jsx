@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../hooks/useApi";
-import Navbar from "../components/Navbar";
-import styles from "./DashboardPage.module.css";
+import CreateCaseModal from "../components/CreateCaseModal";
 
 function DashboardPage() {
   const navigate = useNavigate();
@@ -10,13 +9,6 @@ function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState("");
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    suspect_name: ""
-  });
 
   const username = localStorage.getItem("username") || localStorage.getItem("full_name") || "Investigator";
 
@@ -36,26 +28,6 @@ function DashboardPage() {
   useEffect(() => {
     fetchCases();
   }, []);
-
-  const handleCreateCase = async (event) => {
-    event.preventDefault();
-    setCreateError("");
-    setCreating(true);
-    try {
-      await api.post("/cases/", {
-        title: formData.title,
-        description: formData.description || null,
-        suspect_name: formData.suspect_name || null
-      });
-      setShowModal(false);
-      setFormData({ title: "", description: "", suspect_name: "" });
-      fetchCases();
-    } catch (err) {
-      setCreateError(err.response?.data?.detail || "Failed to create case.");
-    } finally {
-      setCreating(false);
-    }
-  };
 
   // keep all existing state/effects/handlers, replace the return() body:
 const stats = [
@@ -98,24 +70,11 @@ return (
       ))}
     </div>
 
-    {showModal && (
-      <div className={styles.modalOverlay}>
-        <form className={styles.modalCard} onSubmit={handleCreateCase}>
-          <h3>New case</h3>
-          <input placeholder="Title" value={formData.title}
-                 onChange={(e) => setFormData({...formData, title: e.target.value})} required />
-          <input placeholder="Description" value={formData.description}
-                 onChange={(e) => setFormData({...formData, description: e.target.value})} />
-          <input placeholder="Suspect name" value={formData.suspect_name}
-                 onChange={(e) => setFormData({...formData, suspect_name: e.target.value})} />
-          {createError && <p style={{color: "var(--red)"}}>{createError}</p>}
-          <div style={{display: "flex", gap: 8, marginTop: 12}}>
-            <button className="btn-primary" type="submit" disabled={creating}>Create</button>
-            <button className="btn-secondary" type="button" onClick={() => setShowModal(false)}>Cancel</button>
-          </div>
-        </form>
-      </div>
-    )}
+    <CreateCaseModal
+      open={showModal}
+      onClose={() => setShowModal(false)}
+      onCreated={fetchCases}
+    />
   </>
 );
 }
